@@ -1,0 +1,2983 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>F&amp;I Pro — Simulador de Parcela Alvo &amp; Ficha de Crédito</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Helvetica Neue', 'Helvetica', 'Arial', 'sans-serif'],
+          },
+          colors: {
+            bg: '#121212',
+            surface: '#1e1e1e',
+            surface2: '#252529',
+            borderSubtle: '#2e2e35',
+            accent: '#7371ff',
+            accentHover: '#5e5cf0',
+            limeGoal: '#bef533',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #121212;
+      color: #f4f4f5;
+      font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121212;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #33333c;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b4b58;
+    }
+    input[type="range"].fi-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #2e2e35;
+      outline: none;
+    }
+    input[type="range"].fi-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #7371ff;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(115, 113, 255, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].fi-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].fi-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #7371ff;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+    }
+    .kpi-glow {
+      box-shadow: 0 0 0 1px rgba(115, 113, 255, 0.35), 0 8px 24px -8px rgba(115, 113, 255, 0.22);
+    }
+    .toast-enter {
+      animation: toastSlide 0.25s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    select option {
+      background-color: #18181b;
+      color: #f4f4f5;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#121212] text-zinc-100 selection:bg-[#7371ff]/30 selection:text-white">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-[#2e2e35] bg-[#161618]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-[#7371ff]/15 border border-[#7371ff]/40 flex items-center justify-center text-[#7371ff] shrink-0">
+          <i data-lucide="target" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">F&amp;I Pro</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#7371ff]/15 text-[#a7a6ff] border border-[#7371ff]/30">
+              Parcela Alvo + Ficha de Crédito
+            </span>
+          </div>
+          <p class="text-xs text-zinc-400">Engenharia de Financiamento &amp; Cadastro de Proposta Automotiva</p>
+        </div>
+      </div>
+
+      <!-- WhatsApp & Modo Cliente Controls -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#1e1e1e] border border-[#2e2e35] cursor-pointer select-none hover:border-zinc-600 transition" title="No Modo Cliente, oculta taxa, coeficiente, CET e custos internos no texto copiado">
+          <input id="clientModeToggle" type="checkbox" checked class="sr-only peer" />
+          <div class="w-9 h-5 bg-zinc-700 rounded-full relative transition-colors peer-checked:bg-[#bef533]">
+            <span id="clientModeDot" class="block w-4 h-4 rounded-full bg-[#121212] absolute top-0.5 left-0.5 transition-transform translate-x-4"></span>
+          </div>
+          <span class="text-xs font-medium text-zinc-200">Modo Cliente</span>
+        </label>
+
+        <button id="btnPreviewWhatsApp" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#1e1e1e] hover:bg-[#252529] text-zinc-200 border border-[#2e2e35] transition">
+          <i data-lucide="eye" class="w-3.5 h-3.5 text-zinc-400"></i>
+          <span class="hidden sm:inline">Prévia</span>
+        </button>
+
+        <button id="btnCopyWhatsApp" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition shadow-sm">
+          <i data-lucide="message-square" class="w-4 h-4"></i>
+          <span>Copiar Resumo WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY REAL-TIME KPI BAR -->
+  <section class="sticky top-0 z-30 bg-[#121212]/95 backdrop-blur-md border-b border-[#2e2e35]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+        <!-- KPI 1: Parcela -->
+        <div class="rounded-xl bg-[#1e1e1e] border border-[#7371ff]/45 p-3 sm:p-3.5 kpi-glow">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#a7a6ff]">Valor da Parcela</span>
+            <span id="kpiTermBadge" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-[#7371ff]/20 text-[#c4c3ff] tabular-nums">48x</span>
+          </div>
+          <div id="kpiInstallment" class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight">R$ 0,00</div>
+          <div id="kpiInstallmentSub" class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">Total contrato: R$ 0,00</div>
+        </div>
+
+        <!-- KPI 2: Coeficiente -->
+        <div class="rounded-xl bg-[#1e1e1e] border border-[#2e2e35] p-3 sm:p-3.5">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Coeficiente Aplicado</span>
+            <span id="kpiLtvBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#bef533]/15 text-[#bef533] tabular-nums">Faixa 20–29%</span>
+          </div>
+          <div id="kpiCoef" class="text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums tracking-tight">0,000000</div>
+          <div id="kpiRateSub" class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">Taxa: 0,00% • Efetivo: 0,000000</div>
+        </div>
+
+        <!-- KPI 3: Valor Financiado Total -->
+        <div class="rounded-xl bg-[#1e1e1e] border border-[#2e2e35] p-3 sm:p-3.5">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Valor Financiado Total</span>
+            <i data-lucide="landmark" class="w-3.5 h-3.5 text-zinc-500"></i>
+          </div>
+          <div id="kpiFinanced" class="text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums tracking-tight">R$ 0,00</div>
+          <div id="kpiFinancedSub" class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">Veículo líq.: R$ 0,00</div>
+        </div>
+
+        <!-- KPI 4: CET Mensal Estimado -->
+        <div class="rounded-xl bg-[#1e1e1e] border border-[#2e2e35] p-3 sm:p-3.5">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">CET Mensal Estimado</span>
+            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">BACEN</span>
+          </div>
+          <div id="kpiCetMonthly" class="text-xl sm:text-2xl font-bold text-[#bef533] tabular-nums tracking-tight">0,00% a.m.</div>
+          <div id="kpiCetAnnual" class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">0,00% a.a. (c/ custos e IOF)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- QUICK STEP BAR -->
+    <nav class="flex flex-wrap items-center justify-between gap-3 bg-[#1e1e1e] p-1.5 rounded-xl border border-[#2e2e35]" aria-label="Navegação de Etapas">
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full sm:w-auto">
+        <a href="#sec-parcela-alvo" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#7371ff] text-white shadow-sm transition">
+          <i data-lucide="target" class="w-4 h-4"></i>
+          <span>1. Parcela Alvo &amp; Cenários</span>
+        </a>
+        <a href="#sec-simulacao" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-zinc-300 hover:bg-[#252529] hover:text-white transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span>2. Condições &amp; Base de Cálculo</span>
+        </a>
+        <a href="#sec-cadastro" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-zinc-300 hover:bg-[#252529] hover:text-white transition">
+          <i data-lucide="user-check" class="w-4 h-4"></i>
+          <span>3. Cadastro do Cliente &amp; Avalista</span>
+        </a>
+      </div>
+      <button id="btnResetDefaults" type="button" class="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-zinc-400 hover:text-white hover:bg-[#252529] transition" title="Restaurar simulação padrão">
+        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        <span>Resetar</span>
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- BLOCO 1 (PRINCIPAL): PARCELA ALVO & 3 CENÁRIOS DE FECHAMENTO        -->
+    <!-- =================================================================== -->
+    <section id="sec-parcela-alvo" class="scroll-mt-32 space-y-5">
+      <div class="rounded-2xl bg-[#1e1e1e] border border-[#bef533]/40 p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-[#2e2e35]">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#bef533] text-[#121212]">Ponto Principal</span>
+              <h2 class="text-base sm:text-lg font-bold text-white">Simulador de Parcela Alvo</h2>
+            </div>
+            <p class="text-xs text-zinc-400 mt-0.5">Comece pela parcela que cabe no bolso do cliente e escolha o melhor caminho para fechar o negócio</p>
+          </div>
+          <div id="incomeCommitBadge" class="hidden px-3 py-1.5 rounded-lg bg-[#16161a] border border-[#2e2e35] text-xs font-semibold tabular-nums">
+            Comprometimento: 0% da renda
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+          <div class="lg:col-span-5 space-y-1.5">
+            <label for="inputTargetInstallment" class="block text-xs font-semibold uppercase tracking-wider text-[#bef533]">Parcela Desejada pelo Cliente</label>
+            <div class="relative">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-base font-bold text-zinc-400">R$</span>
+              <input id="inputTargetInstallment" type="text" inputmode="decimal" value="1.850,00"
+                class="w-full pl-12 pr-4 py-3.5 rounded-xl bg-[#141416] border border-[#bef533]/60 focus:border-[#bef533] focus:ring-2 focus:ring-[#bef533]/25 outline-none text-2xl font-extrabold text-white tabular-nums transition" />
+            </div>
+          </div>
+
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3.5">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400">Parcela Atual</span>
+              <div id="targetCurrentPmt" class="text-lg font-bold text-white tabular-nums mt-1">R$ 0,00</div>
+              <div id="targetCurrentMeta" class="text-[11px] text-zinc-500 tabular-nums">48x • 1,89% a.m.</div>
+            </div>
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3.5">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400">Diferença / Mês</span>
+              <div id="targetGapPmt" class="text-lg font-bold text-rose-400 tabular-nums mt-1">R$ 0,00</div>
+              <div id="targetGapPct" class="text-[11px] text-zinc-500 tabular-nums">0,0% acima da meta</div>
+            </div>
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3.5 flex flex-col justify-center">
+              <span class="text-[11px] uppercase tracking-wider text-zinc-400">Status da Meta</span>
+              <div id="targetStatusBadge" class="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                <span>▼ Precisa reduzir parcela</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 CENÁRIOS PRÁTICOS DE FECHAMENTO -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- CENÁRIO 1: AJUSTE DE ENTRADA -->
+        <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#a7a6ff]">Cenário 1 • Ajuste de Entrada</span>
+              <div class="w-8 h-8 rounded-lg bg-[#7371ff]/15 text-[#7371ff] flex items-center justify-center">
+                <i data-lucide="wallet" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <p class="text-xs text-zinc-400">Calcula a entrada exata para bater a parcela alvo (já aplicando a queda de taxa LTV por faixa de entrada).</p>
+
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-4 space-y-2.5 tabular-nums">
+              <div class="flex justify-between text-xs">
+                <span class="text-zinc-400">Entrada Atual</span>
+                <span id="sc1CurrentDown" class="text-zinc-300 font-medium">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between text-sm items-baseline">
+                <span class="text-zinc-300 font-semibold">Nova Entrada</span>
+                <span id="sc1NewDown" class="text-lg font-extrabold text-white">R$ 0,00</span>
+              </div>
+              <div class="pt-2 border-t border-[#2e2e35] flex justify-between items-center text-xs">
+                <span id="sc1DiffLabel" class="text-zinc-400">Acréscimo Necessário</span>
+                <span id="sc1DiffVal" class="font-bold text-[#bef533]">+ R$ 0,00</span>
+              </div>
+              <div class="text-[11px] text-zinc-500" id="sc1PctInfo">Representa 0% do valor do veículo</div>
+            </div>
+            <p id="sc1Warning" class="hidden text-xs text-amber-400"></p>
+          </div>
+
+          <button id="btnApplyScenario1" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#7371ff] hover:bg-[#5e5cf0] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Aplicar este cenário</span>
+          </button>
+        </div>
+
+        <!-- CENÁRIO 2: AJUSTE DE PRAZO -->
+        <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-[#bef533]">Cenário 2 • Ajuste de Prazo</span>
+              <div class="w-8 h-8 rounded-lg bg-[#bef533]/15 text-[#bef533] flex items-center justify-center">
+                <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <p class="text-xs text-zinc-400">Compara os prazos comerciais destacando qual fica mais próximo da meta do cliente.</p>
+            <div id="sc2TermsList" class="space-y-2 tabular-nums"></div>
+          </div>
+
+          <button id="btnApplyScenario2" type="button" class="w-full py-2.5 px-4 rounded-xl bg-[#7371ff] hover:bg-[#5e5cf0] text-white text-xs font-bold transition flex items-center justify-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span id="btnApplyScenario2Text">Aplicar prazo mais próximo</span>
+          </button>
+        </div>
+
+        <!-- CENÁRIO 3: AJUSTE DE TAXA / COEFICIENTE OU DESCONTO -->
+        <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Cenário 3 • Taxa ou Desconto</span>
+              <div class="w-8 h-8 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center">
+                <i data-lucide="badge-percent" class="w-4 h-4"></i>
+              </div>
+            </div>
+            <p class="text-xs text-zinc-400">Negociação na mesa de crédito (taxa/coeficiente) ou desconto direto no valor do carro.</p>
+
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3.5 space-y-1.5 tabular-nums">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase text-zinc-400">3A. Mesa de Crédito (Taxa)</span>
+                <span id="sc3RateStatus" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#bef533]/15 text-[#bef533]">Viável</span>
+              </div>
+              <div class="flex justify-between items-baseline">
+                <span class="text-xs text-zinc-400">Taxa necessária:</span>
+                <span id="sc3NewRate" class="text-base font-extrabold text-white">0,00% a.m.</span>
+              </div>
+              <div class="flex justify-between items-baseline text-xs">
+                <span class="text-zinc-400">Coeficiente alvo:</span>
+                <span id="sc3NewCoef" class="font-semibold text-[#a7a6ff]">0,000000</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3.5 space-y-1.5 tabular-nums">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase text-zinc-400">3B. Desconto no Veículo</span>
+                <span id="sc3DiscPct" class="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">-0,0%</span>
+              </div>
+              <div class="flex justify-between items-baseline">
+                <span class="text-xs text-zinc-400">Novo valor carro:</span>
+                <span id="sc3NewVehicle" class="text-base font-extrabold text-white">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-baseline text-xs">
+                <span id="sc3DiscLabel" class="text-zinc-400">Desconto necessário:</span>
+                <span id="sc3DiscVal" class="font-bold text-[#bef533]">R$ 0,00</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btnApplyScenario3Rate" type="button" class="py-2.5 px-3 rounded-xl bg-[#7371ff] hover:bg-[#5e5cf0] disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition">
+              Aplicar Taxa
+            </button>
+            <button id="btnApplyScenario3Disc" type="button" class="py-2.5 px-3 rounded-xl bg-[#252529] hover:bg-[#32323a] disabled:opacity-40 disabled:cursor-not-allowed text-zinc-100 border border-[#3a3a44] text-xs font-bold transition">
+              Aplicar Desconto
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- BLOCO 2: CONDIÇÕES DE FINANCIAMENTO & BASE DE CÁLCULO               -->
+    <!-- =================================================================== -->
+    <section id="sec-simulacao" class="scroll-mt-32 space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- COLUNA ESQUERDA: PARÂMETROS EDITÁVEIS -->
+        <div class="lg:col-span-7 space-y-5">
+          <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 sm:p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2e35] pb-3.5">
+              <div>
+                <h2 class="text-base font-bold text-white">Condições da Operação &amp; Parâmetros</h2>
+                <p class="text-xs text-zinc-400">Edite veículo, entrada, valor financiado, prazo, tabela LTV e taxa/coeficiente</p>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#252529] text-zinc-300 border border-[#2e2e35]">Tabela Price</span>
+            </div>
+
+            <!-- Valor do Veículo -->
+            <div>
+              <label for="inputVehiclePrice" class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Valor do Veículo</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">R$</span>
+                <input id="inputVehiclePrice" type="text" inputmode="decimal" value="85.000,00"
+                  class="w-full pl-11 pr-4 py-3 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] focus:ring-2 focus:ring-[#7371ff]/25 outline-none text-lg font-bold text-white tabular-nums transition" />
+              </div>
+            </div>
+
+            <!-- Entrada (R$ e % sincronizados + Faixa LTV) -->
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1">
+                <label for="inputDownPaymentValue" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Entrada (R$ e %)</label>
+                <span id="labelNetVehicle" class="text-xs text-zinc-400 tabular-nums">Saldo do veículo: <strong class="text-zinc-200">R$ 68.000,00</strong></span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div class="sm:col-span-7 relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">R$</span>
+                  <input id="inputDownPaymentValue" type="text" inputmode="decimal" value="17.000,00"
+                    class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] focus:ring-2 focus:ring-[#7371ff]/25 outline-none text-base font-bold text-white tabular-nums transition" />
+                </div>
+                <div class="sm:col-span-5 relative">
+                  <input id="inputDownPaymentPct" type="text" inputmode="decimal" value="20,00"
+                    class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] focus:ring-2 focus:ring-[#7371ff]/25 outline-none text-base font-bold text-white tabular-nums transition" />
+                  <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">%</span>
+                </div>
+              </div>
+              <input id="sliderDownPaymentPct" type="range" min="0" max="80" step="1" value="20" class="w-full fi-slider" aria-label="Percentual de entrada" />
+              <div class="flex justify-between text-[11px] text-zinc-500 tabular-nums">
+                <span>0%</span><span>20%</span><span>30%</span><span>50%</span><span>80%</span>
+              </div>
+
+              <!-- Nudge de Próxima Faixa de Entrada -->
+              <div id="ltvNudgeBox" class="rounded-xl bg-[#16161a] border border-[#bef533]/30 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-xs text-zinc-200">
+                  <i data-lucide="sparkles" class="w-4 h-4 text-[#bef533] shrink-0"></i>
+                  <span id="ltvNudgeText" class="tabular-nums">Acrescente R$ 8.500,00 na entrada (30%) para cair para 1,69% a.m.</span>
+                </div>
+                <button id="btnApplyNextTier" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition shrink-0">
+                  Ir para 30%
+                </button>
+              </div>
+            </div>
+
+            <!-- VALOR FINANCIADO TOTAL (EDITÁVEL) -->
+            <div class="p-3.5 rounded-xl bg-[#16161a] border border-[#7371ff]/35 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="inputFinancedDirect" class="text-xs font-semibold uppercase tracking-wider text-[#a7a6ff]">Valor Financiado Total (Editável)</label>
+                <div class="inline-flex rounded-lg bg-[#121212] p-0.5 border border-[#2e2e35]">
+                  <button id="finEditModeCosts" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition">
+                    Revelar Diferença/Custos
+                  </button>
+                  <button id="finEditModeDown" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition">
+                    Ajustar Entrada
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                <div class="sm:col-span-6 relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400">R$</span>
+                  <input id="inputFinancedDirect" type="text" inputmode="decimal" value="73.374,16"
+                    class="w-full pl-11 pr-3 py-2.5 rounded-xl bg-[#121212] border border-[#7371ff]/50 focus:border-[#7371ff] focus:ring-2 focus:ring-[#7371ff]/25 outline-none text-base font-bold text-white tabular-nums transition" />
+                </div>
+                <div class="sm:col-span-6 text-xs text-zinc-400 leading-snug">
+                  <span id="finDirectHelper">Digite o valor financiado aprovado pelo banco para decompor automaticamente os custos embutidos.</span>
+                </div>
+              </div>
+              <div id="extraEmbeddedAlert" class="hidden flex items-center justify-between gap-2 pt-1 border-t border-[#2e2e35] text-xs">
+                <span id="extraEmbeddedText" class="text-amber-300 tabular-nums">Diferença embutida detectada: R$ 0,00</span>
+                <button id="btnClearExtraEmbedded" type="button" class="text-[11px] font-semibold text-zinc-300 hover:text-white underline">Zerar diferença</button>
+              </div>
+            </div>
+
+            <!-- PRAZO DO FINANCIAMENTO -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="inputTerm" class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Prazo do Financiamento</label>
+                <span class="text-xs text-zinc-400">Botões rápidos ou prazo livre</span>
+              </div>
+              <div class="grid grid-cols-6 gap-2">
+                <button type="button" data-term="12" class="term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#2e2e35] bg-[#141416] text-zinc-300 hover:border-[#7371ff] transition">12x</button>
+                <button type="button" data-term="24" class="term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#2e2e35] bg-[#141416] text-zinc-300 hover:border-[#7371ff] transition">24x</button>
+                <button type="button" data-term="36" class="term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#2e2e35] bg-[#141416] text-zinc-300 hover:border-[#7371ff] transition">36x</button>
+                <button type="button" data-term="48" class="term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#7371ff] bg-[#7371ff] text-white transition">48x</button>
+                <button type="button" data-term="60" class="term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#2e2e35] bg-[#141416] text-zinc-300 hover:border-[#7371ff] transition">60x</button>
+                <div class="relative">
+                  <input id="inputTerm" type="number" min="1" max="120" value="48"
+                    class="w-full h-full px-2 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-center text-sm font-bold text-white tabular-nums" title="Prazo livre em meses" />
+                </div>
+              </div>
+            </div>
+
+            <!-- TABELA DE COEFICIENTE POR FAIXA DE ENTRADA (LTV) & RETORNO -->
+            <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-4 space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-white">Tabela de Coeficiente por Faixa de Entrada (LTV)</span>
+                  <p class="text-[11px] text-zinc-400">Taxa e coeficiente mudam automaticamente conforme a faixa de entrada do banco</p>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <span id="ltvAutoLabel" class="text-xs font-semibold text-[#bef533]">Automático</span>
+                  <input id="ltvAutoToggle" type="checkbox" checked class="sr-only peer" />
+                  <div class="w-9 h-5 bg-zinc-700 rounded-full relative transition-colors peer-checked:bg-[#bef533]">
+                    <span id="ltvToggleDot" class="block w-4 h-4 rounded-full bg-[#121212] absolute top-0.5 left-0.5 transition-transform translate-x-4"></span>
+                  </div>
+                </label>
+              </div>
+
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+                <div id="tierCard0" class="rounded-lg p-2.5 bg-[#121212] border border-[#2e2e35] transition">
+                  <div class="text-[10px] font-semibold text-zinc-400 uppercase">0% a 19%</div>
+                  <div class="mt-1 flex items-center gap-1">
+                    <input id="tierRate0" type="text" inputmode="decimal" value="2,19" class="w-full bg-transparent text-sm font-bold text-white outline-none border-b border-zinc-700 focus:border-[#7371ff]" />
+                    <span class="text-[10px] text-zinc-500">%</span>
+                  </div>
+                </div>
+                <div id="tierCard20" class="rounded-lg p-2.5 bg-[#121212] border border-[#bef533]/60 transition">
+                  <div class="text-[10px] font-semibold text-[#bef533] uppercase">20% a 29%</div>
+                  <div class="mt-1 flex items-center gap-1">
+                    <input id="tierRate20" type="text" inputmode="decimal" value="1,89" class="w-full bg-transparent text-sm font-bold text-white outline-none border-b border-zinc-700 focus:border-[#7371ff]" />
+                    <span class="text-[10px] text-zinc-500">%</span>
+                  </div>
+                </div>
+                <div id="tierCard30" class="rounded-lg p-2.5 bg-[#121212] border border-[#2e2e35] transition">
+                  <div class="text-[10px] font-semibold text-zinc-400 uppercase">30% a 49%</div>
+                  <div class="mt-1 flex items-center gap-1">
+                    <input id="tierRate30" type="text" inputmode="decimal" value="1,69" class="w-full bg-transparent text-sm font-bold text-white outline-none border-b border-zinc-700 focus:border-[#7371ff]" />
+                    <span class="text-[10px] text-zinc-500">%</span>
+                  </div>
+                </div>
+                <div id="tierCard50" class="rounded-lg p-2.5 bg-[#121212] border border-[#2e2e35] transition">
+                  <div class="text-[10px] font-semibold text-zinc-400 uppercase">50% ou mais</div>
+                  <div class="mt-1 flex items-center gap-1">
+                    <input id="tierRate50" type="text" inputmode="decimal" value="1,49" class="w-full bg-transparent text-sm font-bold text-white outline-none border-b border-zinc-700 focus:border-[#7371ff]" />
+                    <span class="text-[10px] text-zinc-500">%</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tabela de Retorno da Loja (R0 a R6) -->
+              <div class="pt-2 border-t border-[#2e2e35] space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-zinc-300">Tabela de Retorno da Loja (Condição Comercial)</span>
+                  <span id="returnSpreadHint" class="text-[11px] text-[#a7a6ff] tabular-nums">R0 (+0,00% a.m.)</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1.5">
+                  <button type="button" data-return="0" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#7371ff] text-white border border-[#7371ff] transition">R0</button>
+                  <button type="button" data-return="1" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R1</button>
+                  <button type="button" data-return="2" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R2</button>
+                  <button type="button" data-return="3" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R3</button>
+                  <button type="button" data-return="4" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R4</button>
+                  <button type="button" data-return="5" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R5</button>
+                  <button type="button" data-return="6" class="ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition">R6</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODO DE TAXA / COEFICIENTE -->
+            <div class="pt-1 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Modo de Taxa / Coeficiente</span>
+                <div class="inline-flex p-1 rounded-xl bg-[#141416] border border-[#2e2e35]">
+                  <button id="modeBtnRate" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7371ff] text-white transition">
+                    Informar Taxa % a.m.
+                  </button>
+                  <button id="modeBtnCoef" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition">
+                    Informar Coeficiente do Banco
+                  </button>
+                </div>
+              </div>
+
+              <div id="rateInputContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="inputRate" class="block text-xs text-zinc-400 mb-1">Taxa de Juros Mensal Aplicada (% a.m.)</label>
+                  <div class="relative">
+                    <input id="inputRate" type="text" inputmode="decimal" value="1,89"
+                      class="w-full pl-4 pr-14 py-2.5 rounded-xl bg-[#141416] border border-[#7371ff]/60 focus:border-[#7371ff] focus:ring-2 focus:ring-[#7371ff]/25 outline-none text-base font-bold text-white tabular-nums transition" />
+                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-400">% a.m.</span>
+                  </div>
+                </div>
+                <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] px-4 py-2.5 flex flex-col justify-center">
+                  <span class="text-[11px] text-zinc-400">Coeficiente Calculado (Price)</span>
+                  <span id="derivedCoefDisplay" class="text-base font-bold text-[#a7a6ff] tabular-nums">0,031876</span>
+                </div>
+              </div>
+
+              <div id="coefInputContainer" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="inputCoef" class="block text-xs text-zinc-400 mb-1">Coeficiente da Tabela do Banco</label>
+                  <div class="relative">
+                    <input id="inputCoef" type="text" inputmode="decimal" value="0,031450"
+                      class="w-full pl-4 pr-10 py-2.5 rounded-xl bg-[#141416] border border-[#bef533]/60 focus:border-[#bef533] focus:ring-2 focus:ring-[#bef533]/20 outline-none text-base font-bold text-white tabular-nums transition" />
+                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-400">CF</span>
+                  </div>
+                </div>
+                <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] px-4 py-2.5 flex flex-col justify-center">
+                  <span class="text-[11px] text-zinc-400">Taxa Mensal Descoberta (Reversa)</span>
+                  <span id="derivedRateDisplay" class="text-base font-bold text-[#bef533] tabular-nums">1,81% a.m.</span>
+                </div>
+              </div>
+              <p id="coefWarning" class="hidden text-xs text-amber-400 flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>Coeficiente abaixo do mínimo sem juros (<span id="minCoefHint"></span>). Taxa considerada como 0,00% a.m.</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- CUSTOS EMBUTIDOS (EXPANSÍVEL) -->
+          <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] overflow-hidden">
+            <button id="toggleCostsBtn" type="button" class="w-full px-5 sm:px-6 py-4 flex items-center justify-between text-left hover:bg-[#252529]/60 transition">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-[#252529] border border-[#2e2e35] flex items-center justify-center text-[#a7a6ff]">
+                  <i data-lucide="receipt" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-sm font-bold text-white">Custos Embutidos &amp; IOF</h3>
+                  <p id="costsSummaryLine" class="text-xs text-zinc-400 tabular-nums">TC + Registro + Prestamista + IOF: R$ 0,00</p>
+                </div>
+              </div>
+              <i id="costsChevron" data-lucide="chevron-down" class="w-5 h-5 text-zinc-400 transition-transform duration-200"></i>
+            </button>
+
+            <div id="costsAccordionBody" class="hidden px-5 sm:px-6 pb-5 pt-2 border-t border-[#2e2e35] space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="inputTC" class="block text-xs font-medium text-zinc-400 mb-1">Tarifa de Cadastro (TC / TAC)</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+                    <input id="inputTC" type="text" inputmode="decimal" value="950,00"
+                      class="w-full pl-9 pr-3 py-2 rounded-lg bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm font-semibold text-white tabular-nums" />
+                  </div>
+                </div>
+                <div>
+                  <label for="inputReg" class="block text-xs font-medium text-zinc-400 mb-1">Registro de Contrato (Detran)</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+                    <input id="inputReg" type="text" inputmode="decimal" value="380,00"
+                      class="w-full pl-9 pr-3 py-2 rounded-lg bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm font-semibold text-white tabular-nums" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Seguro Prestamista -->
+              <div class="p-3.5 rounded-xl bg-[#16161a] border border-[#2e2e35] space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-zinc-300">Seguro Prestamista (SPF)</span>
+                  <div class="inline-flex rounded-lg bg-[#121212] p-0.5 border border-[#2e2e35]">
+                    <button id="insModeBtnVal" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition">R$</button>
+                    <button id="insModeBtnPct" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition">% s/ saldo</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                  <div id="insValWrap" class="relative">
+                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+                    <input id="inputInsValue" type="text" inputmode="decimal" value="1.650,00"
+                      class="w-full pl-9 pr-3 py-2 rounded-lg bg-[#121212] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm font-semibold text-white tabular-nums" />
+                  </div>
+                  <div id="insPctWrap" class="hidden relative">
+                    <input id="inputInsPct" type="text" inputmode="decimal" value="2,43"
+                      class="w-full pl-3 pr-9 py-2 rounded-lg bg-[#121212] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm font-semibold text-white tabular-nums" />
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">%</span>
+                  </div>
+                  <div id="insHelperText" class="text-xs text-zinc-400 tabular-nums">Equivale a 2,43% do saldo do veículo</div>
+                </div>
+              </div>
+
+              <!-- IOF Automático / Manual -->
+              <div class="p-3.5 rounded-xl bg-[#16161a] border border-[#2e2e35] space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-semibold text-zinc-300">IOF (Imposto sobre Operações Financeiras)</span>
+                    <p id="iofFormulaHint" class="text-[11px] text-zinc-500 tabular-nums">0,38% fixo + 0,0082%/dia (máx. 365 dias = 3,373%)</p>
+                  </div>
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <span class="text-xs font-medium text-zinc-300">Auto</span>
+                    <input id="iofAutoToggle" type="checkbox" checked class="sr-only peer" />
+                    <div class="w-9 h-5 bg-zinc-700 rounded-full relative transition-colors peer-checked:bg-[#7371ff]">
+                      <span id="iofToggleDot" class="block w-4 h-4 rounded-full bg-white absolute top-0.5 left-0.5 transition-transform translate-x-4"></span>
+                    </div>
+                  </label>
+                </div>
+                <div class="relative">
+                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+                  <input id="inputIOF" type="text" inputmode="decimal" value="0,00" readonly
+                    class="w-full pl-9 pr-24 py-2 rounded-lg bg-[#121212] border border-[#2e2e35] text-sm font-semibold text-zinc-300 tabular-nums outline-none" />
+                  <span id="iofBadgeMode" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#7371ff]/20 text-[#a7a6ff]">Automático</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUNA DIREITA: BASE DE CÁLCULO & GRADE DE PRAZOS -->
+        <div class="lg:col-span-5 space-y-5">
+          <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-[#2e2e35] pb-3.5">
+              <div>
+                <h2 class="text-base font-bold text-white">Base de Cálculo da Operação</h2>
+                <p class="text-[11px] text-zinc-400">Composição transparente do valor financiado</p>
+              </div>
+              <span class="text-xs text-zinc-400">Visão Mesa</span>
+            </div>
+
+            <!-- Fórmula Viva -->
+            <div class="rounded-xl bg-[#141416] border border-[#7371ff]/35 p-3.5 space-y-1.5 tabular-nums">
+              <div class="text-[10px] uppercase tracking-wider font-semibold text-[#a7a6ff]">Fórmula Aplicada Agora</div>
+              <div id="liveFormulaDisplay" class="text-xs sm:text-sm font-bold text-white flex flex-wrap items-center gap-1.5"></div>
+              <div id="liveCoefCompare" class="text-[11px] text-zinc-400"></div>
+            </div>
+
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between items-center py-0.5">
+                <span class="text-zinc-400">Valor do Veículo</span>
+                <span id="outVehicle" class="font-semibold text-zinc-100 tabular-nums">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-0.5">
+                <span class="text-zinc-400">(-) Entrada</span>
+                <span id="outDownPayment" class="font-semibold text-[#bef533] tabular-nums">- R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-1 border-t border-[#2e2e35]">
+                <span class="text-zinc-300 font-medium">(=) Crédito Líquido Veículo</span>
+                <span id="outNetVehicle" class="font-bold text-white tabular-nums">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-0.5">
+                <span class="text-zinc-400">(+) TC + Registro de Contrato</span>
+                <span id="outFees" class="font-medium text-zinc-200 tabular-nums">R$ 0,00</span>
+              </div>
+              <div id="outExtraRow" class="hidden flex justify-between items-center py-0.5">
+                <span class="text-amber-300">(+) Outros Embutidos / Diferença</span>
+                <span id="outExtraVal" class="font-semibold text-amber-300 tabular-nums">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-0.5">
+                <span class="text-zinc-400">(+) Seguro Prestamista</span>
+                <span id="outInsurance" class="font-medium text-zinc-200 tabular-nums">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-0.5">
+                <span class="text-zinc-400">(+) IOF Financiado</span>
+                <span id="outIOF" class="font-medium text-zinc-200 tabular-nums">R$ 0,00</span>
+              </div>
+              <div class="flex justify-between items-center py-2 border-t border-[#2e2e35] bg-[#16161a] -mx-2 px-3 rounded-lg">
+                <span class="font-bold text-white">(=) Valor Financiado Total</span>
+                <span id="outFinancedTotal" class="font-extrabold text-[#a7a6ff] tabular-nums text-base">R$ 0,00</span>
+              </div>
+            </div>
+
+            <!-- Indicadores de Taxa e Totais -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3">
+                <div class="text-[11px] text-zinc-400">Taxa Nominal</div>
+                <div id="outNominalMonthly" class="text-base font-bold text-white tabular-nums mt-0.5">0,00% a.m.</div>
+                <div id="outNominalAnnual" class="text-[11px] text-zinc-500 tabular-nums">0,00% a.a.</div>
+              </div>
+              <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3">
+                <div class="text-[11px] text-zinc-400">CET Estimado</div>
+                <div id="outCetMonthly" class="text-base font-bold text-[#bef533] tabular-nums mt-0.5">0,00% a.m.</div>
+                <div id="outCetAnnual" class="text-[11px] text-zinc-500 tabular-nums">0,00% a.a.</div>
+              </div>
+              <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3">
+                <div class="text-[11px] text-zinc-400">Total de Juros</div>
+                <div id="outTotalInterest" class="text-base font-bold text-rose-400 tabular-nums mt-0.5">R$ 0,00</div>
+                <div id="outInterestPct" class="text-[11px] text-zinc-500 tabular-nums">0% do financiado</div>
+              </div>
+              <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-3">
+                <div class="text-[11px] text-zinc-400">Total Pago (Contrato)</div>
+                <div id="outTotalPaid" class="text-base font-bold text-white tabular-nums mt-0.5">R$ 0,00</div>
+                <div id="outTotalWithDown" class="text-[11px] text-zinc-500 tabular-nums">c/ entrada: R$ 0,00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COMPARATIVO RÁPIDO (GRADE COMPACTA DE PRAZOS) -->
+          <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#2e2e35] flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Grade Rápida de Prazos</h3>
+              <span class="text-[11px] text-zinc-400">Clique para aplicar</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#16161a] text-[10px] uppercase tracking-wider text-zinc-400 border-b border-[#2e2e35]">
+                    <th class="py-2.5 px-4 font-semibold">Prazo</th>
+                    <th class="py-2.5 px-3 font-semibold">Coef.</th>
+                    <th class="py-2.5 px-3 font-semibold">Parcela</th>
+                    <th class="py-2.5 px-4 font-semibold text-right">CET a.m.</th>
+                  </tr>
+                </thead>
+                <tbody id="termGridBody" class="divide-y divide-[#2e2e35] text-xs sm:text-sm tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- BLOCO 3: CADASTRO DO CLIENTE & AVALISTA (FICHA DE PROPOSTA)         -->
+    <!-- =================================================================== -->
+    <section id="sec-cadastro" class="scroll-mt-32 space-y-6">
+      <div class="rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] p-5 sm:p-6 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#2e2e35] pb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-[#7371ff]/15 border border-[#7371ff]/40 flex items-center justify-center text-[#a7a6ff] shrink-0">
+              <i data-lucide="user-check" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Ficha Cadastral do Cliente (Proponente)</h2>
+              <p class="text-xs text-zinc-400">Preencha os dados para envio à mesa de crédito. Digite o CEP para preencher o endereço automaticamente.</p>
+            </div>
+          </div>
+          <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#252529] text-zinc-300 border border-[#2e2e35]">Análise de Crédito</span>
+        </div>
+
+        <!-- Fluxo Híbrido sem Backend: PDF CNH Digital + OCR Foto + Colar WhatsApp -->
+        <div class="rounded-xl bg-[#16161a] border border-dashed border-[#7371ff]/45 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-lg bg-[#7371ff]/15 border border-[#7371ff]/35 flex items-center justify-center text-[#bef533] shrink-0">
+                <i data-lucide="scan-text" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs sm:text-sm font-semibold text-white">Preenchimento Rápido (Sem Backend)</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#bef533]/15 text-[#bef533]">PDF CNH Digital • OCR Foto • WhatsApp</span>
+                </div>
+                <p class="text-[11px] text-zinc-400">Envie o <strong>PDF da CNH Digital</strong> (leitura instantânea), tire foto do RG/CNH para <strong>OCR local</strong> ou cole o texto do WhatsApp.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="clientDocPhoto" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#7371ff] hover:bg-[#5e5cf0] text-white transition">
+                <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                <span>Foto RG/CNH ou PDF</span>
+              </label>
+              <input id="clientDocPhoto" type="file" accept="image/*,application/pdf" class="hidden" />
+              <button id="btnSmartPasteCli" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-[#bef533] border border-[#3a3a44] transition">
+                <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                <span>Colar WhatsApp</span>
+              </button>
+              <button id="btnRemoveClientPhoto" type="button" class="hidden px-2.5 py-2 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 transition">Remover</button>
+            </div>
+          </div>
+
+          <div id="clientPhotoPreviewWrap" class="hidden pt-3 border-t border-[#2e2e35] flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <img id="clientPhotoPreview" alt="Prévia do documento do cliente" class="h-20 w-auto max-w-full rounded-lg border border-[#2e2e35] object-cover" />
+              <div id="clientPdfBadge" class="hidden h-16 px-4 rounded-lg bg-[#252529] border border-[#7371ff]/40 flex items-center gap-2 text-[#a7a6ff] text-xs font-bold">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+                <span>PDF CNH</span>
+              </div>
+              <div class="text-xs text-zinc-400">
+                <div id="clientPhotoName" class="font-semibold text-zinc-200"></div>
+                <div id="clientDocStatusMsg" class="mt-0.5 text-[11px] text-[#bef533]">Documento anexado à ficha.</div>
+              </div>
+            </div>
+            <button id="btnRunOcrCli" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Ler Dados da Foto (OCR)</span>
+            </button>
+          </div>
+
+          <div id="cliOcrProgressWrap" class="hidden space-y-1.5 pt-1">
+            <div class="flex justify-between text-[11px] text-zinc-300">
+              <span id="cliOcrStatus">Lendo documento localmente no navegador...</span>
+              <span id="cliOcrPct" class="tabular-nums font-semibold text-[#bef533]">0%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[#121212] overflow-hidden">
+              <div id="cliOcrBar" class="h-full bg-[#bef533] transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dados Pessoais e Profissionais do Cliente -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="sm:col-span-2 lg:col-span-2">
+            <label for="cliNome" class="block text-xs font-semibold text-zinc-400 mb-1.5">Nome Completo</label>
+            <input id="cliNome" type="text" placeholder="Ex: João Carlos da Silva"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+          </div>
+          <div>
+            <label for="cliCpf" class="block text-xs font-semibold text-zinc-400 mb-1.5">CPF</label>
+            <input id="cliCpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white tabular-nums transition" />
+          </div>
+
+          <!-- Profissão (Select completo + Campo Outro digitável) -->
+          <div>
+            <label for="cliProfissao" class="block text-xs font-semibold text-zinc-400 mb-1.5">Profissão</label>
+            <select id="cliProfissao"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <div id="cliProfissaoOutraWrap" class="hidden">
+            <label for="cliProfissaoOutra" class="block text-xs font-semibold text-[#bef533] mb-1.5">Qual profissão? (Digite)</label>
+            <input id="cliProfissaoOutra" type="text" placeholder="Digite a profissão do cliente"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#bef533]/60 focus:border-[#bef533] outline-none text-sm text-white transition" />
+          </div>
+
+          <!-- Renda -->
+          <div>
+            <label for="cliRenda" class="block text-xs font-semibold text-zinc-400 mb-1.5">Renda Mensal Bruta</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+              <input id="cliRenda" type="text" inputmode="decimal" placeholder="0,00"
+                class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm font-semibold text-white tabular-nums transition" />
+            </div>
+          </div>
+
+          <!-- E-mail -->
+          <div>
+            <label for="cliEmail" class="block text-xs font-semibold text-zinc-400 mb-1.5">E-mail</label>
+            <input id="cliEmail" type="email" placeholder="cliente@email.com.br"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+          </div>
+
+          <!-- Telefone -->
+          <div>
+            <label for="cliTelefone" class="block text-xs font-semibold text-zinc-400 mb-1.5">Telefone / WhatsApp</label>
+            <input id="cliTelefone" type="tel" inputmode="numeric" maxlength="15" placeholder="(84) 99999-9999"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white tabular-nums transition" />
+          </div>
+        </div>
+
+        <!-- CNH do Cliente -->
+        <div class="pt-4 border-t border-[#2e2e35] space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[#a7a6ff]">Dados da CNH</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label for="cliCnhNum" class="block text-xs font-semibold text-zinc-400 mb-1.5">Número do Registro CNH</label>
+              <input id="cliCnhNum" type="text" inputmode="numeric" maxlength="11" placeholder="00000000000"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white tabular-nums transition" />
+            </div>
+            <div>
+              <label for="cliCnhCat" class="block text-xs font-semibold text-zinc-400 mb-1.5">Categoria CNH</label>
+              <select id="cliCnhCat" class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition">
+                <option value="">Selecione...</option>
+                <option value="B">B</option>
+                <option value="AB">AB</option>
+                <option value="A">A</option>
+                <option value="C">C</option>
+                <option value="AC">AC</option>
+                <option value="D">D</option>
+                <option value="AD">AD</option>
+                <option value="E">E</option>
+                <option value="AE">AE</option>
+                <option value="Não possui CNH">Não possui CNH</option>
+              </select>
+            </div>
+            <div>
+              <label for="cliCnhVal" class="block text-xs font-semibold text-zinc-400 mb-1.5">Validade da CNH</label>
+              <input id="cliCnhVal" type="date"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white tabular-nums transition" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Endereço Completo do Cliente -->
+        <div class="pt-4 border-t border-[#2e2e35] space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#a7a6ff]">Endereço Residencial</h3>
+            <span class="text-[11px] text-zinc-500">Busca automática por CEP via ViaCEP</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div class="sm:col-span-3">
+              <label for="cliCep" class="block text-xs font-semibold text-zinc-400 mb-1.5">CEP</label>
+              <div class="flex gap-1.5">
+                <input id="cliCep" type="text" inputmode="numeric" maxlength="9" placeholder="59000-000"
+                  class="w-full px-3 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white tabular-nums transition" />
+                <button id="btnBuscarCepCli" type="button" class="px-3 rounded-xl bg-[#252529] hover:bg-[#32323a] border border-[#3a3a44] text-zinc-200 transition shrink-0" title="Buscar endereço pelo CEP">
+                  <i data-lucide="search" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="sm:col-span-6">
+              <label for="cliRua" class="block text-xs font-semibold text-zinc-400 mb-1.5">Logradouro / Rua</label>
+              <input id="cliRua" type="text" placeholder="Rua, Avenida..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="cliNumero" class="block text-xs font-semibold text-zinc-400 mb-1.5">Número</label>
+              <input id="cliNumero" type="text" placeholder="Ex: 420"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+            </div>
+            <div class="sm:col-span-4">
+              <label for="cliComplemento" class="block text-xs font-semibold text-zinc-400 mb-1.5">Complemento</label>
+              <input id="cliComplemento" type="text" placeholder="Apto, Bloco, Casa..."
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="cliBairro" class="block text-xs font-semibold text-zinc-400 mb-1.5">Bairro</label>
+              <input id="cliBairro" type="text" placeholder="Bairro"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="cliCidade" class="block text-xs font-semibold text-zinc-400 mb-1.5">Cidade</label>
+              <input id="cliCidade" type="text" placeholder="Cidade"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white transition" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="cliUf" class="block text-xs font-semibold text-zinc-400 mb-1.5">UF</label>
+              <input id="cliUf" type="text" maxlength="2" placeholder="RN"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#141416] border border-[#2e2e35] focus:border-[#7371ff] outline-none text-sm text-white uppercase transition" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- CAMPO OPCIONAL: TEM AVAL? (AVALISTA / CO-PROPONENTE)          -->
+        <!-- ============================================================= -->
+        <div class="pt-5 border-t border-[#2e2e35] space-y-5">
+          <div class="rounded-xl bg-[#16161a] border border-[#2e2e35] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-white">Tem aval? (Avalista / Co-proponente)</div>
+              <p class="text-xs text-zinc-400">Se marcar Sim, abre os campos para foto do RG/CNH e cadastro completo da outra parte</p>
+            </div>
+            <div class="inline-flex p-1 rounded-xl bg-[#121212] border border-[#2e2e35]">
+              <button id="avalBtnNao" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-[#252529] text-white transition">Não</button>
+              <button id="avalBtnSim" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition">Sim, incluir avalista</button>
+            </div>
+          </div>
+
+          <!-- SEÇÃO EXPANSÍVEL DO AVALISTA -->
+          <div id="avalistaSection" class="hidden rounded-2xl bg-[#16161a] border border-[#bef533]/35 p-5 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2e35] pb-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-[#bef533]"></i>
+                <h3 class="text-sm sm:text-base font-bold text-white">Dados do Avalista / Co-proponente</h3>
+              </div>
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#bef533]/15 text-[#bef533]">Avalista Ativo</span>
+            </div>
+
+            <!-- Fluxo Híbrido Avalista: PDF CNH Digital + OCR Foto + Colar WhatsApp -->
+            <div class="rounded-xl bg-[#121212] border border-dashed border-[#bef533]/40 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-lg bg-[#252529] flex items-center justify-center text-[#bef533] shrink-0">
+                    <i data-lucide="id-card" class="w-5 h-5"></i>
+                  </div>
+                  <div>
+                    <div class="text-xs sm:text-sm font-semibold text-white">Documento do Avalista (Foto RG/CNH ou PDF CNH Digital)</div>
+                    <p class="text-[11px] text-zinc-400">Extração automática via PDF da CNH Digital, OCR local na foto ou colagem do WhatsApp</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="avalDocPhoto" class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition">
+                    <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+                    <span>Foto RG/CNH ou PDF</span>
+                  </label>
+                  <input id="avalDocPhoto" type="file" accept="image/*,application/pdf" class="hidden" />
+                  <button id="btnSmartPasteAval" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-[#bef533] border border-[#3a3a44] transition">
+                    <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                    <span>Colar WhatsApp</span>
+                  </button>
+                  <button id="btnRemoveAvalPhoto" type="button" class="hidden px-2.5 py-2 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 transition">Remover</button>
+                </div>
+              </div>
+
+              <div id="avalPhotoPreviewWrap" class="hidden pt-3 border-t border-[#2e2e35] flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5">
+                  <img id="avalPhotoPreview" alt="Prévia do documento do avalista" class="h-20 w-auto max-w-full rounded-lg border border-[#2e2e35] object-cover" />
+                  <div id="avalPdfBadge" class="hidden h-16 px-4 rounded-lg bg-[#252529] border border-[#bef533]/40 flex items-center gap-2 text-[#bef533] text-xs font-bold">
+                    <i data-lucide="file-text" class="w-5 h-5"></i>
+                    <span>PDF CNH</span>
+                  </div>
+                  <div class="text-xs text-zinc-400">
+                    <div id="avalPhotoName" class="font-semibold text-zinc-200"></div>
+                    <div id="avalDocStatusMsg" class="mt-0.5 text-[11px] text-[#bef533]">Documento do avalista anexado.</div>
+                  </div>
+                </div>
+                <button id="btnRunOcrAval" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#7371ff] hover:bg-[#5e5cf0] text-white transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>Ler Dados da Foto (OCR)</span>
+                </button>
+              </div>
+
+              <div id="avalOcrProgressWrap" class="hidden space-y-1.5 pt-1">
+                <div class="flex justify-between text-[11px] text-zinc-300">
+                  <span id="avalOcrStatus">Lendo documento localmente no navegador...</span>
+                  <span id="avalOcrPct" class="tabular-nums font-semibold text-[#bef533]">0%</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-[#1e1e1e] overflow-hidden">
+                  <div id="avalOcrBar" class="h-full bg-[#bef533] transition-all duration-150" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Dados Pessoais e Profissionais do Avalista -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div class="sm:col-span-2 lg:col-span-2">
+                <label for="avalNome" class="block text-xs font-semibold text-zinc-400 mb-1.5">Nome Completo do Avalista</label>
+                <input id="avalNome" type="text" placeholder="Ex: Maria Aparecida Oliveira"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+              </div>
+              <div>
+                <label for="avalCpf" class="block text-xs font-semibold text-zinc-400 mb-1.5">CPF do Avalista</label>
+                <input id="avalCpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white tabular-nums transition" />
+              </div>
+
+              <div>
+                <label for="avalProfissao" class="block text-xs font-semibold text-zinc-400 mb-1.5">Profissão do Avalista</label>
+                <select id="avalProfissao"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition">
+                </select>
+              </div>
+              <div id="avalProfissaoOutraWrap" class="hidden">
+                <label for="avalProfissaoOutra" class="block text-xs font-semibold text-[#bef533] mb-1.5">Qual profissão? (Digite)</label>
+                <input id="avalProfissaoOutra" type="text" placeholder="Digite a profissão do avalista"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#bef533]/60 focus:border-[#bef533] outline-none text-sm text-white transition" />
+              </div>
+
+              <div>
+                <label for="avalRenda" class="block text-xs font-semibold text-zinc-400 mb-1.5">Renda Mensal do Avalista</label>
+                <div class="relative">
+                  <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-500">R$</span>
+                  <input id="avalRenda" type="text" inputmode="decimal" placeholder="0,00"
+                    class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm font-semibold text-white tabular-nums transition" />
+                </div>
+              </div>
+
+              <div>
+                <label for="avalEmail" class="block text-xs font-semibold text-zinc-400 mb-1.5">E-mail do Avalista</label>
+                <input id="avalEmail" type="email" placeholder="avalista@email.com.br"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+              </div>
+
+              <div>
+                <label for="avalTelefone" class="block text-xs font-semibold text-zinc-400 mb-1.5">Telefone / WhatsApp do Avalista</label>
+                <input id="avalTelefone" type="tel" inputmode="numeric" maxlength="15" placeholder="(84) 99999-9999"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white tabular-nums transition" />
+              </div>
+            </div>
+
+            <!-- CNH do Avalista -->
+            <div class="pt-3 border-t border-[#2e2e35] space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-[#bef533]">CNH do Avalista</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label for="avalCnhNum" class="block text-xs font-semibold text-zinc-400 mb-1.5">Número do Registro CNH</label>
+                  <input id="avalCnhNum" type="text" inputmode="numeric" maxlength="11" placeholder="00000000000"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white tabular-nums transition" />
+                </div>
+                <div>
+                  <label for="avalCnhCat" class="block text-xs font-semibold text-zinc-400 mb-1.5">Categoria CNH</label>
+                  <select id="avalCnhCat" class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition">
+                    <option value="">Selecione...</option>
+                    <option value="B">B</option>
+                    <option value="AB">AB</option>
+                    <option value="A">A</option>
+                    <option value="C">C</option>
+                    <option value="AC">AC</option>
+                    <option value="D">D</option>
+                    <option value="AD">AD</option>
+                    <option value="E">E</option>
+                    <option value="AE">AE</option>
+                    <option value="Não possui CNH">Não possui CNH</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="avalCnhVal" class="block text-xs font-semibold text-zinc-400 mb-1.5">Validade da CNH</label>
+                  <input id="avalCnhVal" type="date"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white tabular-nums transition" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Endereço do Avalista -->
+            <div class="pt-3 border-t border-[#2e2e35] space-y-3">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-[#bef533]">Endereço do Avalista</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div class="sm:col-span-3">
+                  <label for="avalCep" class="block text-xs font-semibold text-zinc-400 mb-1.5">CEP</label>
+                  <div class="flex gap-1.5">
+                    <input id="avalCep" type="text" inputmode="numeric" maxlength="9" placeholder="59000-000"
+                      class="w-full px-3 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white tabular-nums transition" />
+                    <button id="btnBuscarCepAval" type="button" class="px-3 rounded-xl bg-[#252529] hover:bg-[#32323a] border border-[#3a3a44] text-zinc-200 transition shrink-0" title="Buscar endereço do avalista pelo CEP">
+                      <i data-lucide="search" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="sm:col-span-6">
+                  <label for="avalRua" class="block text-xs font-semibold text-zinc-400 mb-1.5">Logradouro / Rua</label>
+                  <input id="avalRua" type="text" placeholder="Rua, Avenida..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label for="avalNumero" class="block text-xs font-semibold text-zinc-400 mb-1.5">Número</label>
+                  <input id="avalNumero" type="text" placeholder="Ex: 105"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+                </div>
+                <div class="sm:col-span-4">
+                  <label for="avalComplemento" class="block text-xs font-semibold text-zinc-400 mb-1.5">Complemento</label>
+                  <input id="avalComplemento" type="text" placeholder="Apto, Bloco..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label for="avalBairro" class="block text-xs font-semibold text-zinc-400 mb-1.5">Bairro</label>
+                  <input id="avalBairro" type="text" placeholder="Bairro"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label for="avalCidade" class="block text-xs font-semibold text-zinc-400 mb-1.5">Cidade</label>
+                  <input id="avalCidade" type="text" placeholder="Cidade"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white transition" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="avalUf" class="block text-xs font-semibold text-zinc-400 mb-1.5">UF</label>
+                  <input id="avalUf" type="text" maxlength="2" placeholder="RN"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] outline-none text-sm text-white uppercase transition" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RODAPÉ DE AÇÃO DA FICHA -->
+        <div class="pt-4 border-t border-[#2e2e35] flex flex-wrap items-center justify-between gap-3">
+          <p class="text-xs text-zinc-400">
+            Os dados preenchidos acima entram automaticamente no resumo interno (quando <strong class="text-zinc-200">Modo Cliente</strong> estiver desativado).
+          </p>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btnClearForm" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-zinc-200 border border-[#3a3a44] transition">
+              Limpar Ficha
+            </button>
+            <button id="btnCopyFullDossier" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#7371ff] hover:bg-[#5e5cf0] text-white transition shadow-sm">
+              <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              <span>Copiar Proposta + Ficha p/ Mesa F&amp;I</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL PRÉVIA WHATSAPP -->
+  <div id="whatsappModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#2e2e35] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="message-square" class="w-4 h-4 text-[#bef533]"></i>
+          <h3 class="text-sm font-bold text-white">Prévia do Resumo para WhatsApp</h3>
+        </div>
+        <button id="closeModalBtn" type="button" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-[#252529] transition" aria-label="Fechar">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-zinc-400">Formato ativo:</span>
+          <span id="modalModeBadge" class="font-semibold px-2 py-0.5 rounded bg-[#bef533]/15 text-[#bef533]">Modo Cliente</span>
+        </div>
+        <textarea id="whatsappPreviewText" rows="12" readonly
+          class="w-full p-3.5 rounded-xl bg-[#121212] border border-[#2e2e35] text-xs sm:text-sm text-zinc-200 font-mono leading-relaxed outline-none resize-none"></textarea>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="closeModalBtn2" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-zinc-200 transition">Fechar</button>
+          <button id="modalCopyBtn" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition inline-flex items-center gap-1.5">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Copiar Texto</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL COLAGEM INTELIGENTE (WHATSAPP) -->
+  <div id="smartPasteModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-[#1e1e1e] border border-[#2e2e35] shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#2e2e35] flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="clipboard-paste" class="w-4 h-4 text-[#bef533]"></i>
+          <h3 id="smartPasteTitle" class="text-sm font-bold text-white">Colar Dados do WhatsApp — Cliente</h3>
+        </div>
+        <button id="closeSmartPasteBtn" type="button" class="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-[#252529] transition" aria-label="Fechar">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-zinc-400">Cole abaixo a mensagem enviada pelo cliente no WhatsApp. O sistema identifica automaticamente <strong>Nome, CPF, CNH, Categoria, Validade, Telefone, E-mail, Renda e CEP</strong> (já buscando o endereço).</p>
+        <textarea id="smartPasteInput" rows="7" placeholder="Exemplo:&#10;João Carlos da Silva&#10;CPF: 123.456.789-00&#10;CNH: 01234567890 Cat AB Validade 15/08/2029&#10;Tel: (84) 99999-8888 | joao@email.com&#10;Renda: R$ 6.500,00 | CEP: 59020-000"
+          class="w-full p-3.5 rounded-xl bg-[#121212] border border-[#2e2e35] focus:border-[#bef533] text-xs sm:text-sm text-zinc-100 leading-relaxed outline-none resize-none"></textarea>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="closeSmartPasteBtn2" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-zinc-200 transition">Cancelar</button>
+          <button id="btnExecuteSmartPaste" type="button" class="px-4 py-2 rounded-lg text-xs font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition inline-flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Extrair e Preencher</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE, PROFESSIONS LIST & CONSTANTS
+    // =========================================================================
+    const PROFESSIONS = [
+      'Administrador(a)',
+      'Advogado(a)',
+      'Agente Administrativo / Auxiliar',
+      'Agricultor(a) / Produtor(a) Rural',
+      'Analista de Sistemas / TI',
+      'Aposentado(a) / Pensionista',
+      'Arquiteto(a)',
+      'Assistente Social',
+      'Autônomo(a) / Profissional Liberal',
+      'Bancário(a) / Economiário(a)',
+      'Barbeiro / Cabeleireiro(a) / Esteticista',
+      'Biomédico(a) / Biólogo(a)',
+      'Caminhoneiro(a) / Motorista Profissional',
+      'Chef de Cozinha / Cozinheiro(a)',
+      'Comerciante / Lojista',
+      'Consultor(a)',
+      'Contador(a) / Técnico em Contabilidade',
+      'Corretor(a) de Imóveis / Seguros',
+      'Dentista / Odontólogo(a)',
+      'Designer / Publicitário(a)',
+      'Do Lar',
+      'Educador(a) Físico(a) / Personal Trainer',
+      'Eletricista / Técnico Eletrotécnico',
+      'Empresário(a) / Sócio-Proprietário(a)',
+      'Enfermeiro(a) / Técnico em Enfermagem',
+      'Engenheiro(a)',
+      'Estudante',
+      'Farmacêutico(a)',
+      'Fisioterapeuta',
+      'Funcionário(a) Público(a) / Servidor(a)',
+      'Garçom / Atendente / Recepcionista',
+      'Gerente / Supervisor(a)',
+      'Jornalista / Comunicador(a)',
+      'Mecânico(a) / Funileiro / Pintor Automotivo',
+      'Médico(a)',
+      'Militar / Policial / Bombeiro',
+      'Motorista de Aplicativo (Uber/99)',
+      'Nutricionista',
+      'Operador(a) de Máquinas / Produção',
+      'Pedreiro / Mestre de Obras / Construtor',
+      'Professor(a) / Pedagogo(a)',
+      'Psicólogo(a)',
+      'Representante Comercial',
+      'Segurança / Vigilante',
+      'Técnico(a) em Informática / Manutenção',
+      'Vendedor(a) / Consultor(a) de Vendas',
+      'Veterinário(a)',
+      '__OUTRO__'
+    ];
+
+    const DEFAULTS = {
+      vehiclePrice: 85000,
+      downPaymentValue: 17000,
+      downPaymentPct: 20,
+      term: 48,
+      inputMode: 'rate',
+      ltvAuto: true,
+      ltvTiers: { t0: 2.19, t20: 1.89, t30: 1.69, t50: 1.49 },
+      returnLevel: 0,
+      monthlyRatePct: 1.89,
+      manualCoef: 0.031876,
+      tc: 950,
+      reg: 380,
+      extraEmbedded: 0,
+      finEditMode: 'costs',
+      insMode: 'value',
+      insValue: 1650,
+      insPct: 2.4265,
+      iofAuto: true,
+      iofManual: 0,
+      targetInstallment: 1850,
+      clientMode: true,
+      hasGuarantor: false,
+      clientPhotoName: '',
+      avalPhotoName: '',
+    };
+
+    const state = { ...DEFAULTS, ltvTiers: { ...DEFAULTS.ltvTiers } };
+    let lastScenarioData = {};
+    let nextTierTargetPct = 30;
+    let isEditingFinancedDirect = false;
+
+    // =========================================================================
+    // 2. FORMATTING, MASKS & PARSING HELPERS
+    // =========================================================================
+    function formatBRL(val) {
+      const safe = Number.isFinite(val) ? val : 0;
+      return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatNumBR(val, decimals = 2) {
+      const safe = Number.isFinite(val) ? val : 0;
+      return safe.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function parseBRNumber(str) {
+      if (typeof str === 'number') return Number.isFinite(str) ? str : 0;
+      if (!str) return 0;
+      const cleaned = String(str).trim().replace(/[^\d.,-]/g, '');
+      if (!cleaned) return 0;
+      if (cleaned.includes(',') && cleaned.includes('.')) {
+        const num = parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
+        return Number.isFinite(num) ? num : 0;
+      }
+      if (cleaned.includes(',')) {
+        const num = parseFloat(cleaned.replace(',', '.'));
+        return Number.isFinite(num) ? num : 0;
+      }
+      const parts = cleaned.split('.');
+      if (parts.length > 2) {
+        const num = parseFloat(cleaned.replace(/\./g, ''));
+        return Number.isFinite(num) ? num : 0;
+      }
+      const num = parseFloat(cleaned);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    function maskCPF(val) {
+      const d = String(val || '').replace(/\D/g, '').slice(0, 11);
+      if (d.length <= 3) return d;
+      if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+      if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+      return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+    }
+
+    function maskPhone(val) {
+      const d = String(val || '').replace(/\D/g, '').slice(0, 11);
+      if (d.length <= 2) return d;
+      if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+      if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+      return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    }
+
+    function maskCEP(val) {
+      const d = String(val || '').replace(/\D/g, '').slice(0, 8);
+      if (d.length <= 5) return d;
+      return `${d.slice(0, 5)}-${d.slice(5)}`;
+    }
+
+    function populateProfessions(selectId) {
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.innerHTML = '<option value="">Selecione a profissão...</option>' + PROFESSIONS.map(p => {
+        if (p === '__OUTRO__') return '<option value="__OUTRO__">Outra (digitar profissão...)</option>';
+        return `<option value="${p}">${p}</option>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 3. F&I MATHEMATICAL ENGINE
+    // =========================================================================
+    function getLtvTierInfo(downPct) {
+      if (downPct >= 50) return { key: 't50', label: 'Faixa 50%+', rate: state.ltvTiers.t50, nextPct: null, nextRate: null };
+      if (downPct >= 30) return { key: 't30', label: 'Faixa 30–49%', rate: state.ltvTiers.t30, nextPct: 50, nextRate: state.ltvTiers.t50 };
+      if (downPct >= 20) return { key: 't20', label: 'Faixa 20–29%', rate: state.ltvTiers.t20, nextPct: 30, nextRate: state.ltvTiers.t30 };
+      return { key: 't0', label: 'Faixa < 20%', rate: state.ltvTiers.t0, nextPct: 20, nextRate: state.ltvTiers.t20 };
+    }
+
+    function calcCoefficient(monthlyRateDecimal, n) {
+      const term = Math.max(1, Math.round(n));
+      if (!Number.isFinite(monthlyRateDecimal) || monthlyRateDecimal <= 1e-12) return 1 / term;
+      const denom = 1 - Math.pow(1 + monthlyRateDecimal, -term);
+      return denom <= 0 ? (1 / term) : (monthlyRateDecimal / denom);
+    }
+
+    function solveRateFromCoefficient(targetCF, n) {
+      const term = Math.max(1, Math.round(n));
+      const minCF = 1 / term;
+      if (!Number.isFinite(targetCF) || targetCF <= minCF + 1e-12) {
+        return { rateDecimal: 0, belowMin: targetCF < minCF - 1e-9 };
+      }
+      let low = 0;
+      let high = 0.5;
+      while (calcCoefficient(high, term) < targetCF && high < 10) high *= 2;
+      for (let iter = 0; iter < 80; iter++) {
+        const mid = (low + high) / 2;
+        if (calcCoefficient(mid, term) < targetCF) low = mid;
+        else high = mid;
+      }
+      return { rateDecimal: (low + high) / 2, belowMin: false };
+    }
+
+    function calcIofRate(n) {
+      const days = Math.min(Math.max(1, Math.round(n)) * 30, 365);
+      return 0.0038 + 0.000082 * days;
+    }
+
+    function runSimulation(overrides = {}) {
+      const vehiclePrice = Math.max(0, overrides.vehiclePrice ?? state.vehiclePrice);
+      const downPayment = Math.min(vehiclePrice, Math.max(0, overrides.downPaymentValue ?? state.downPaymentValue));
+      const downPaymentPct = vehiclePrice > 0 ? (downPayment / vehiclePrice) * 100 : 0;
+      const term = Math.max(1, Math.min(120, Math.round(overrides.term ?? state.term)));
+      const tc = Math.max(0, overrides.tc ?? state.tc);
+      const reg = Math.max(0, overrides.reg ?? state.reg);
+      const extraEmbedded = Math.max(0, overrides.extraEmbedded ?? state.extraEmbedded);
+      const inputMode = overrides.inputMode ?? state.inputMode;
+      const iofAuto = overrides.iofAuto ?? state.iofAuto;
+      const ltvAuto = overrides.ltvAuto ?? state.ltvAuto;
+      const returnLevel = overrides.returnLevel ?? state.returnLevel;
+
+      const netVehicle = Math.max(0, vehiclePrice - downPayment);
+      const insValue = overrides.insValue !== undefined
+        ? Math.max(0, overrides.insValue)
+        : (state.insMode === 'pct' ? netVehicle * (Math.max(0, state.insPct) / 100) : Math.max(0, state.insValue));
+
+      const preIofBase = netVehicle + tc + reg + extraEmbedded + insValue;
+      const iofRate = calcIofRate(term);
+      const iofValue = overrides.iofValue !== undefined
+        ? Math.max(0, overrides.iofValue)
+        : (iofAuto ? preIofBase * iofRate : Math.max(0, state.iofManual));
+
+      const financedTotal = preIofBase + iofValue;
+      const tierInfo = getLtvTierInfo(downPaymentPct);
+      const returnSpreadPct = returnLevel * 0.10;
+
+      let rateDecimal = 0;
+      let coef = 1 / term;
+      let coefBelowMin = false;
+
+      if (overrides.rateDecimal !== undefined) {
+        rateDecimal = Math.max(0, overrides.rateDecimal);
+        coef = calcCoefficient(rateDecimal, term);
+      } else if (inputMode === 'coef') {
+        const c = Math.max(0, overrides.manualCoef ?? state.manualCoef);
+        const solved = solveRateFromCoefficient(c, term);
+        rateDecimal = solved.rateDecimal;
+        coefBelowMin = solved.belowMin;
+        coef = coefBelowMin ? (1 / term) : c;
+      } else if (ltvAuto) {
+        const effectiveRatePct = Math.max(0, tierInfo.rate + returnSpreadPct);
+        rateDecimal = effectiveRatePct / 100;
+        coef = calcCoefficient(rateDecimal, term);
+      } else {
+        const effectiveRatePct = Math.max(0, (overrides.monthlyRatePct ?? state.monthlyRatePct) + returnSpreadPct);
+        rateDecimal = effectiveRatePct / 100;
+        coef = calcCoefficient(rateDecimal, term);
+      }
+
+      const installment = financedTotal * coef;
+      const totalPaid = installment * term;
+      const totalWithDown = totalPaid + downPayment;
+      const totalInterest = Math.max(0, totalPaid - financedTotal);
+      const effectiveCoefOnVehicle = netVehicle > 0 ? (installment / netVehicle) : 0;
+
+      let cetMonthly = 0;
+      let cetAnnual = 0;
+      if (netVehicle > 0 && installment > 0) {
+        cetMonthly = solveRateFromCoefficient(installment / netVehicle, term).rateDecimal;
+        cetAnnual = Math.pow(1 + cetMonthly, 12) - 1;
+      }
+      const nominalAnnual = Math.pow(1 + rateDecimal, 12) - 1;
+
+      return {
+        vehiclePrice, downPayment, downPaymentPct, tierInfo, returnLevel, returnSpreadPct,
+        netVehicle, term, tc, reg, extraEmbedded, fees: tc + reg, totalFeesAndExtra: tc + reg + extraEmbedded,
+        insValue, preIofBase, iofRate, iofValue, financedTotal, rateDecimal,
+        monthlyRatePct: rateDecimal * 100, nominalAnnualPct: nominalAnnual * 100,
+        coef, effectiveCoefOnVehicle, coefBelowMin, installment, totalPaid, totalWithDown,
+        totalInterest, cetMonthlyPct: cetMonthly * 100, cetAnnualPct: cetAnnual * 100,
+      };
+    }
+
+    function solveDownPaymentForTarget(targetPmt, currentSim) {
+      const pmtAtZero = runSimulation({ downPaymentValue: 0, insValue: currentSim.insValue }).installment;
+      const pmtAtFull = runSimulation({ downPaymentValue: currentSim.vehiclePrice, insValue: currentSim.insValue }).installment;
+      if (targetPmt > pmtAtZero) return { valid: false, reason: 'below_zero', downPayment: 0 };
+      if (targetPmt < pmtAtFull) return { valid: false, reason: 'above_vehicle', downPayment: currentSim.vehiclePrice };
+
+      let low = 0;
+      let high = currentSim.vehiclePrice;
+      for (let i = 0; i < 60; i++) {
+        const mid = (low + high) / 2;
+        const pmt = runSimulation({ downPaymentValue: mid, insValue: currentSim.insValue }).installment;
+        if (pmt > targetPmt) low = mid;
+        else high = mid;
+      }
+      return { valid: true, downPayment: (low + high) / 2 };
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING
+    // =========================================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const borderColor = type === 'success' ? 'border-[#bef533]/50' : 'border-[#7371ff]/50';
+      const iconColor = type === 'success' ? 'text-[#bef533]' : 'text-[#a7a6ff]';
+      el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#1e1e1e] border ${borderColor} shadow-2xl text-xs sm:text-sm font-medium text-white`;
+      el.innerHTML = `<span class="${iconColor}">●</span><span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function updateIncomeCommitment(sim) {
+      const cliIncome = parseBRNumber(document.getElementById('cliRenda').value);
+      const avalIncome = state.hasGuarantor ? parseBRNumber(document.getElementById('avalRenda').value) : 0;
+      const totalIncome = cliIncome + avalIncome;
+      const badge = document.getElementById('incomeCommitBadge');
+      if (totalIncome > 0) {
+        const pct = (sim.installment / totalIncome) * 100;
+        const ok = pct <= 30;
+        badge.classList.remove('hidden');
+        badge.className = ok
+          ? 'px-3 py-1.5 rounded-lg bg-[#bef533]/15 border border-[#bef533]/40 text-xs font-semibold text-[#bef533] tabular-nums'
+          : 'px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs font-semibold text-amber-300 tabular-nums';
+        badge.textContent = `Comprometimento: ${formatNumBR(pct, 1)}% da renda ${state.hasGuarantor && avalIncome > 0 ? '(c/ avalista)' : ''} ${ok ? '• Aprovável' : '• Acima de 30%'}`;
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateAll() {
+      const sim = runSimulation();
+
+      const inputRateEl = document.getElementById('inputRate');
+      if (state.ltvAuto && state.inputMode === 'rate' && document.activeElement !== inputRateEl) {
+        inputRateEl.value = formatNumBR(sim.monthlyRatePct, 2);
+      }
+
+      const inputFinEl = document.getElementById('inputFinancedDirect');
+      if (!isEditingFinancedDirect && document.activeElement !== inputFinEl) {
+        inputFinEl.value = formatNumBR(sim.financedTotal, 2);
+      }
+
+      // 1. Sticky KPI Bar
+      document.getElementById('kpiTermBadge').textContent = `${sim.term}x`;
+      document.getElementById('kpiInstallment').textContent = formatBRL(sim.installment);
+      document.getElementById('kpiInstallmentSub').textContent = `Total contrato: ${formatBRL(sim.totalPaid)}`;
+      document.getElementById('kpiCoef').textContent = formatNumBR(sim.coef, 6);
+      document.getElementById('kpiLtvBadge').textContent = state.ltvAuto && state.inputMode === 'rate'
+        ? `${sim.tierInfo.label}${sim.returnLevel > 0 ? ' • R' + sim.returnLevel : ''}`
+        : (state.inputMode === 'coef' ? 'Coef. Banco' : 'Taxa Manual');
+      document.getElementById('kpiRateSub').textContent =
+        `Taxa: ${formatNumBR(sim.monthlyRatePct, 2)}% • Efetivo: ${formatNumBR(sim.effectiveCoefOnVehicle, 6)}`;
+      document.getElementById('kpiFinanced').textContent = formatBRL(sim.financedTotal);
+      document.getElementById('kpiFinancedSub').textContent = `Veículo líq.: ${formatBRL(sim.netVehicle)}`;
+      document.getElementById('kpiCetMonthly').textContent = `${formatNumBR(sim.cetMonthlyPct, 2)}% a.m.`;
+      document.getElementById('kpiCetAnnual').textContent = `${formatNumBR(sim.cetAnnualPct, 2)}% a.a. (c/ custos e IOF)`;
+
+      // 2. LTV Tier Cards & Nudge
+      const tierCardIds = { t0: 'tierCard0', t20: 'tierCard20', t30: 'tierCard30', t50: 'tierCard50' };
+      Object.keys(tierCardIds).forEach(k => {
+        const card = document.getElementById(tierCardIds[k]);
+        const active = state.ltvAuto && state.inputMode === 'rate' && sim.tierInfo.key === k;
+        card.className = active
+          ? 'rounded-lg p-2.5 bg-[#bef533]/10 border border-[#bef533]/70 transition'
+          : 'rounded-lg p-2.5 bg-[#121212] border border-[#2e2e35] transition opacity-80';
+      });
+
+      document.getElementById('ltvAutoLabel').textContent = state.ltvAuto ? 'Automático' : 'Manual';
+      document.getElementById('ltvAutoLabel').className = state.ltvAuto
+        ? 'text-xs font-semibold text-[#bef533]'
+        : 'text-xs font-semibold text-zinc-400';
+
+      const nudgeBox = document.getElementById('ltvNudgeBox');
+      if (state.ltvAuto && state.inputMode === 'rate' && sim.tierInfo.nextPct !== null && sim.vehiclePrice > 0) {
+        const nextPct = sim.tierInfo.nextPct;
+        const neededDownVal = sim.vehiclePrice * (nextPct / 100);
+        const addDown = Math.max(0, neededDownVal - sim.downPayment);
+        const simNext = runSimulation({ downPaymentValue: neededDownVal });
+        const monthlySave = Math.max(0, sim.installment - simNext.installment);
+        nextTierTargetPct = nextPct;
+        document.getElementById('ltvNudgeText').innerHTML =
+          `Acrescente <strong class="text-white">${formatBRL(addDown)}</strong> na entrada (${nextPct}%) para baixar a taxa para <strong class="text-[#bef533]">${formatNumBR(simNext.monthlyRatePct, 2)}% a.m.</strong> (parcela cai ${formatBRL(monthlySave)}/mês)`;
+        document.getElementById('btnApplyNextTier').textContent = `Ir para ${nextPct}%`;
+        nudgeBox.classList.remove('hidden');
+      } else {
+        nudgeBox.classList.add('hidden');
+      }
+
+      // Return buttons
+      document.getElementById('returnSpreadHint').textContent = `R${state.returnLevel} (+${formatNumBR(state.returnLevel * 0.10, 2)}% a.m.)`;
+      document.querySelectorAll('.ret-btn').forEach(btn => {
+        const r = parseInt(btn.dataset.return, 10);
+        btn.className = r === state.returnLevel
+          ? 'ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#7371ff] text-white border border-[#7371ff] transition'
+          : 'ret-btn py-1.5 rounded-lg text-xs font-bold bg-[#121212] text-zinc-300 border border-[#2e2e35] hover:border-[#7371ff] transition';
+      });
+
+      // Extra embedded alert
+      const extraAlert = document.getElementById('extraEmbeddedAlert');
+      const outExtraRow = document.getElementById('outExtraRow');
+      if (sim.extraEmbedded > 0.01) {
+        extraAlert.classList.remove('hidden');
+        document.getElementById('extraEmbeddedText').textContent =
+          `Diferença embutida detectada no valor financiado: ${formatBRL(sim.extraEmbedded)}`;
+        outExtraRow.classList.remove('hidden');
+        document.getElementById('outExtraVal').textContent = formatBRL(sim.extraEmbedded);
+      } else {
+        extraAlert.classList.add('hidden');
+        outExtraRow.classList.add('hidden');
+      }
+
+      // 3. Base de Cálculo & Formula
+      document.getElementById('liveFormulaDisplay').innerHTML =
+        `<span>${formatBRL(sim.financedTotal)}</span> <span class="text-zinc-500">×</span> <span class="text-[#bef533]">${formatNumBR(sim.coef, 6)}</span> <span class="text-zinc-500">=</span> <span class="text-[#a7a6ff]">${formatBRL(sim.installment)}</span>`;
+      document.getElementById('liveCoefCompare').innerHTML =
+        `Coef. Efetivo s/ Saldo do Carro (${formatBRL(sim.netVehicle)}): <strong class="text-zinc-200">${formatNumBR(sim.effectiveCoefOnVehicle, 6)}</strong>`;
+
+      document.getElementById('labelNetVehicle').innerHTML = `Saldo do veículo: <strong class="text-zinc-200">${formatBRL(sim.netVehicle)}</strong>`;
+      document.getElementById('derivedCoefDisplay').textContent = formatNumBR(sim.coef, 6);
+      document.getElementById('derivedRateDisplay').textContent = `${formatNumBR(sim.monthlyRatePct, 2)}% a.m.`;
+
+      const warnEl = document.getElementById('coefWarning');
+      if (state.inputMode === 'coef' && sim.coefBelowMin) {
+        warnEl.classList.remove('hidden');
+        document.getElementById('minCoefHint').textContent = formatNumBR(1 / sim.term, 6);
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      const insPctOfNet = sim.netVehicle > 0 ? (sim.insValue / sim.netVehicle) * 100 : 0;
+      document.getElementById('insHelperText').textContent = state.insMode === 'value'
+        ? `Equivale a ${formatNumBR(insPctOfNet, 2)}% do saldo do veículo`
+        : `Equivale a ${formatBRL(sim.insValue)}`;
+
+      const days = Math.min(sim.term * 30, 365);
+      document.getElementById('iofFormulaHint').textContent =
+        `0,38% fixo + 0,0082%/dia (${days} dias = ${formatNumBR(sim.iofRate * 100, 3)}%)`;
+      const iofInput = document.getElementById('inputIOF');
+      if (state.iofAuto) {
+        iofInput.value = formatNumBR(sim.iofValue, 2);
+        iofInput.readOnly = true;
+        iofInput.classList.add('text-zinc-300');
+        iofInput.classList.remove('text-white');
+        document.getElementById('iofBadgeMode').textContent = 'Automático';
+      } else {
+        iofInput.readOnly = false;
+        iofInput.classList.remove('text-zinc-300');
+        iofInput.classList.add('text-white');
+        document.getElementById('iofBadgeMode').textContent = 'Manual';
+      }
+
+      const totalExtras = sim.totalFeesAndExtra + sim.insValue + sim.iofValue;
+      document.getElementById('costsSummaryLine').textContent =
+        `TC + Registro + Prestamista + IOF: ${formatBRL(totalExtras)}`;
+
+      document.getElementById('outVehicle').textContent = formatBRL(sim.vehiclePrice);
+      document.getElementById('outDownPayment').textContent = `- ${formatBRL(sim.downPayment)} (${formatNumBR(sim.downPaymentPct, 1)}%)`;
+      document.getElementById('outNetVehicle').textContent = formatBRL(sim.netVehicle);
+      document.getElementById('outFees').textContent = formatBRL(sim.fees);
+      document.getElementById('outInsurance').textContent = formatBRL(sim.insValue);
+      document.getElementById('outIOF').textContent = formatBRL(sim.iofValue);
+      document.getElementById('outFinancedTotal').textContent = formatBRL(sim.financedTotal);
+
+      document.getElementById('outNominalMonthly').textContent = `${formatNumBR(sim.monthlyRatePct, 2)}% a.m.`;
+      document.getElementById('outNominalAnnual').textContent = `${formatNumBR(sim.nominalAnnualPct, 2)}% a.a.`;
+      document.getElementById('outCetMonthly').textContent = `${formatNumBR(sim.cetMonthlyPct, 2)}% a.m.`;
+      document.getElementById('outCetAnnual').textContent = `${formatNumBR(sim.cetAnnualPct, 2)}% a.a.`;
+      document.getElementById('outTotalInterest').textContent = formatBRL(sim.totalInterest);
+      const intPct = sim.financedTotal > 0 ? (sim.totalInterest / sim.financedTotal) * 100 : 0;
+      document.getElementById('outInterestPct').textContent = `${formatNumBR(intPct, 1)}% do financiado`;
+      document.getElementById('outTotalPaid').textContent = formatBRL(sim.totalPaid);
+      document.getElementById('outTotalWithDown').textContent = `c/ entrada: ${formatBRL(sim.totalWithDown)}`;
+
+      document.querySelectorAll('.term-quick-btn').forEach(btn => {
+        const t = parseInt(btn.dataset.term, 10);
+        btn.className = t === sim.term
+          ? 'term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#7371ff] bg-[#7371ff] text-white transition'
+          : 'term-quick-btn py-2.5 rounded-xl text-xs sm:text-sm font-bold border border-[#2e2e35] bg-[#141416] text-zinc-300 hover:border-[#7371ff] transition';
+      });
+
+      renderTermGrid(sim);
+      renderTargetScenarios(sim);
+      updateIncomeCommitment(sim);
+    }
+
+    function renderTermGrid(currentSim) {
+      const terms = [24, 36, 48, 60];
+      const tbody = document.getElementById('termGridBody');
+      tbody.innerHTML = terms.map(t => {
+        const s = runSimulation({ term: t, rateDecimal: currentSim.rateDecimal });
+        const isCurrent = t === currentSim.term;
+        const rowClass = isCurrent
+          ? 'bg-[#7371ff]/15 hover:bg-[#7371ff]/20 cursor-pointer transition'
+          : 'hover:bg-[#252529]/70 cursor-pointer transition';
+        return `
+          <tr class="${rowClass}" data-apply-term="${t}">
+            <td class="py-2.5 px-4 font-bold text-white">${t}x${isCurrent ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#7371ff] text-white ml-1">Atual</span>' : ''}</td>
+            <td class="py-2.5 px-3 text-zinc-300">${formatNumBR(s.coef, 6)}</td>
+            <td class="py-2.5 px-3 font-bold ${isCurrent ? 'text-[#bef533]' : 'text-white'}">${formatBRL(s.installment)}</td>
+            <td class="py-2.5 px-4 text-right text-zinc-300">${formatNumBR(s.cetMonthlyPct, 2)}%</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('tr[data-apply-term]').forEach(row => {
+        row.addEventListener('click', () => {
+          const newTerm = parseInt(row.dataset.applyTerm, 10);
+          applyTerm(newTerm);
+          showToast(`Prazo alterado para ${newTerm}x`, 'info');
+        });
+      });
+    }
+
+    function renderTargetScenarios(sim) {
+      const target = Math.max(1, state.targetInstallment);
+      const diff = sim.installment - target;
+      const diffPct = target > 0 ? (diff / target) * 100 : 0;
+
+      document.getElementById('targetCurrentPmt').textContent = formatBRL(sim.installment);
+      document.getElementById('targetCurrentMeta').textContent = `${sim.term}x • ${formatNumBR(sim.monthlyRatePct, 2)}% a.m.`;
+
+      const gapEl = document.getElementById('targetGapPmt');
+      const gapPctEl = document.getElementById('targetGapPct');
+      const statusEl = document.getElementById('targetStatusBadge');
+
+      if (Math.abs(diff) < 1) {
+        gapEl.textContent = formatBRL(0);
+        gapEl.className = 'text-lg font-bold text-[#bef533] tabular-nums mt-1';
+        gapPctEl.textContent = 'Meta atingida com exatidão';
+        statusEl.className = 'mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#bef533]';
+        statusEl.innerHTML = '<span>● Meta atingida!</span>';
+      } else if (diff > 0) {
+        gapEl.textContent = `+ ${formatBRL(diff)}`;
+        gapEl.className = 'text-lg font-bold text-rose-400 tabular-nums mt-1';
+        gapPctEl.textContent = `${formatNumBR(diffPct, 1)}% acima da meta`;
+        statusEl.className = 'mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-amber-400';
+        statusEl.innerHTML = '<span>▼ Precisa reduzir parcela</span>';
+      } else {
+        gapEl.textContent = `- ${formatBRL(Math.abs(diff))}`;
+        gapEl.className = 'text-lg font-bold text-[#bef533] tabular-nums mt-1';
+        gapPctEl.textContent = `${formatNumBR(Math.abs(diffPct), 1)}% abaixo da meta`;
+        statusEl.className = 'mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#bef533]';
+        statusEl.innerHTML = '<span>✓ Dentro do orçamento</span>';
+      }
+
+      // Scenario 1: Down Payment
+      const sc1Res = solveDownPaymentForTarget(target, sim);
+      const neededDownPayment = sc1Res.downPayment;
+      const downDiff = neededDownPayment - sim.downPayment;
+      const sc1Valid = sc1Res.valid;
+
+      document.getElementById('sc1CurrentDown').textContent = formatBRL(sim.downPayment);
+      document.getElementById('sc1NewDown').textContent = sc1Valid ? formatBRL(neededDownPayment) : 'Inviável';
+      document.getElementById('sc1DiffLabel').textContent = downDiff >= 0 ? 'Acréscimo na Entrada' : 'Folga na Entrada';
+      document.getElementById('sc1DiffVal').textContent = sc1Valid
+        ? `${downDiff >= 0 ? '+' : '-'} ${formatBRL(Math.abs(downDiff))}`
+        : '—';
+      const newDownPct = sim.vehiclePrice > 0 ? (neededDownPayment / sim.vehiclePrice) * 100 : 0;
+      const simAtSc1 = sc1Valid ? runSimulation({ downPaymentValue: neededDownPayment, insValue: sim.insValue }) : null;
+      document.getElementById('sc1PctInfo').textContent = sc1Valid
+        ? `Representa ${formatNumBR(newDownPct, 1)}% do carro${state.ltvAuto ? ` (${simAtSc1.tierInfo.label} • ${formatNumBR(simAtSc1.monthlyRatePct, 2)}% a.m.)` : ''}`
+        : (sc1Res.reason === 'above_vehicle'
+            ? 'Parcela alvo menor que os custos fixos/seguro financiados.'
+            : 'Mesmo sem entrada (R$ 0,00), a parcela já fica abaixo da meta.');
+
+      const sc1Warn = document.getElementById('sc1Warning');
+      if (!sc1Valid) {
+        sc1Warn.textContent = sc1Res.reason === 'above_vehicle'
+          ? 'Reduza custos embutidos ou aumente o prazo para viabilizar.'
+          : 'Você pode zerar a entrada e ainda ficar abaixo da parcela desejada.';
+        sc1Warn.classList.remove('hidden');
+      } else {
+        sc1Warn.classList.add('hidden');
+      }
+      document.getElementById('btnApplyScenario1').disabled = !sc1Valid;
+      lastScenarioData.downPayment = neededDownPayment;
+
+      // Scenario 2: Term
+      const commercialTerms = [24, 36, 48, 60];
+      const termSims = commercialTerms.map(t => {
+        const s = runSimulation({ term: t, rateDecimal: sim.rateDecimal });
+        return { term: t, installment: s.installment, delta: s.installment - target, absDelta: Math.abs(s.installment - target) };
+      });
+      const bestTermObj = termSims.reduce((best, cur) => cur.absDelta < best.absDelta ? cur : best, termSims[0]);
+      lastScenarioData.bestTerm = bestTermObj.term;
+
+      const sc2List = document.getElementById('sc2TermsList');
+      sc2List.innerHTML = termSims.map(item => {
+        const isBest = item.term === bestTermObj.term;
+        const deltaStr = Math.abs(item.delta) < 1 ? 'Exato' : `${item.delta > 0 ? '+' : '-'} ${formatBRL(Math.abs(item.delta))}`;
+        const deltaColor = item.delta <= 0 ? 'text-[#bef533]' : 'text-rose-400';
+        return `
+          <div data-sc2-term="${item.term}" class="p-2.5 rounded-xl border cursor-pointer transition flex items-center justify-between ${isBest ? 'bg-[#bef533]/10 border-[#bef533]/50' : 'bg-[#16161a] border-[#2e2e35] hover:border-zinc-600'}">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-white">${item.term}x</span>
+                ${isBest ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#bef533] text-[#121212]">Mais Próximo</span>' : ''}
+              </div>
+              <div class="text-[11px] ${deltaColor}">${deltaStr} vs meta</div>
+            </div>
+            <div class="text-right">
+              <div class="text-sm font-extrabold text-white">${formatBRL(item.installment)}</div>
+              <div class="text-[10px] text-zinc-500">Clique p/ aplicar</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      sc2List.querySelectorAll('[data-sc2-term]').forEach(el => {
+        el.addEventListener('click', () => {
+          const t = parseInt(el.dataset.sc2Term, 10);
+          applyTerm(t);
+          showToast(`Cenário aplicado: prazo ajustado para ${t}x`);
+        });
+      });
+
+      document.getElementById('btnApplyScenario2Text').textContent = `Aplicar cenário (${bestTermObj.term}x)`;
+
+      // Scenario 3A: Rate
+      const requiredCF = sim.financedTotal > 0 ? (target / sim.financedTotal) : 0;
+      const minCF = 1 / sim.term;
+      const rateFeasible = sim.financedTotal > 0 && requiredCF >= minCF - 1e-9;
+      const solvedTargetRate = rateFeasible ? solveRateFromCoefficient(requiredCF, sim.term) : { rateDecimal: 0 };
+
+      const sc3RateStatus = document.getElementById('sc3RateStatus');
+      if (rateFeasible) {
+        const ratePct = solvedTargetRate.rateDecimal * 100;
+        document.getElementById('sc3NewRate').textContent = `${formatNumBR(ratePct, 2)}% a.m.`;
+        document.getElementById('sc3NewCoef').textContent = formatNumBR(requiredCF, 6);
+        sc3RateStatus.textContent = ratePct <= sim.monthlyRatePct ? 'Redução na Mesa' : 'Taxa Superior';
+        sc3RateStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-[#bef533]/15 text-[#bef533]';
+        lastScenarioData.targetRatePct = ratePct;
+      } else {
+        document.getElementById('sc3NewRate').textContent = 'Abaixo de 0,00%';
+        document.getElementById('sc3NewCoef').textContent = `Mín. ${formatNumBR(minCF, 6)}`;
+        sc3RateStatus.textContent = 'Inviável só na taxa';
+        sc3RateStatus.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-400';
+      }
+      document.getElementById('btnApplyScenario3Rate').disabled = !rateFeasible;
+
+      // Scenario 3B: Vehicle Discount
+      const targetFinancedTotal = sim.coef > 0 ? (target / sim.coef) : 0;
+      const targetPreIof = state.iofAuto ? targetFinancedTotal / (1 + sim.iofRate) : Math.max(0, targetFinancedTotal - sim.iofValue);
+      const targetNetVehicle = targetPreIof - (sim.tc + sim.reg + sim.extraEmbedded + sim.insValue);
+      const newVehiclePrice = sim.downPayment + targetNetVehicle;
+      const discountNeeded = sim.vehiclePrice - newVehiclePrice;
+      const discFeasible = newVehiclePrice > 0 && targetNetVehicle >= 0;
+      const discPct = sim.vehiclePrice > 0 ? (discountNeeded / sim.vehiclePrice) * 100 : 0;
+
+      document.getElementById('sc3NewVehicle').textContent = discFeasible ? formatBRL(newVehiclePrice) : 'Inviável';
+      document.getElementById('sc3DiscLabel').textContent = discountNeeded >= 0 ? 'Desconto no carro:' : 'Margem disponível:';
+      document.getElementById('sc3DiscVal').textContent = discFeasible ? formatBRL(Math.abs(discountNeeded)) : '—';
+      document.getElementById('sc3DiscPct').textContent = discFeasible
+        ? `${discountNeeded >= 0 ? '-' : '+'}${formatNumBR(Math.abs(discPct), 1)}%`
+        : '—';
+
+      document.getElementById('btnApplyScenario3Disc').disabled = !discFeasible;
+      lastScenarioData.newVehiclePrice = newVehiclePrice;
+    }
+
+    // =========================================================================
+    // 5. CLIENT / GUARANTOR HELPERS, VIACEP & WHATSAPP GENERATOR
+    // =========================================================================
+    function getPartyData(prefix) {
+      const profSel = document.getElementById(`${prefix}Profissao`).value;
+      const profOutra = document.getElementById(`${prefix}ProfissaoOutra`).value.trim();
+      const profissao = profSel === '__OUTRO__' ? (profOutra || 'Outra') : profSel;
+      const cep = document.getElementById(`${prefix}Cep`).value.trim();
+      const rua = document.getElementById(`${prefix}Rua`).value.trim();
+      const num = document.getElementById(`${prefix}Numero`).value.trim();
+      const comp = document.getElementById(`${prefix}Complemento`).value.trim();
+      const bairro = document.getElementById(`${prefix}Bairro`).value.trim();
+      const cidade = document.getElementById(`${prefix}Cidade`).value.trim();
+      const uf = document.getElementById(`${prefix}Uf`).value.trim().toUpperCase();
+      const endereco = [
+        rua ? `${rua}${num ? ', ' + num : ''}${comp ? ' - ' + comp : ''}` : '',
+        bairro,
+        cidade ? `${cidade}${uf ? '/' + uf : ''}` : uf,
+        cep ? `CEP ${cep}` : ''
+      ].filter(Boolean).join(' • ');
+
+      return {
+        nome: document.getElementById(`${prefix}Nome`).value.trim(),
+        cpf: document.getElementById(`${prefix}Cpf`).value.trim(),
+        profissao,
+        renda: document.getElementById(`${prefix}Renda`).value.trim(),
+        email: document.getElementById(`${prefix}Email`).value.trim(),
+        telefone: document.getElementById(`${prefix}Telefone`).value.trim(),
+        cnhNum: document.getElementById(`${prefix}CnhNum`).value.trim(),
+        cnhCat: document.getElementById(`${prefix}CnhCat`).value,
+        cnhVal: document.getElementById(`${prefix}CnhVal`).value,
+        endereco,
+      };
+    }
+
+    async function lookupCEP(prefix) {
+      const cepDigits = document.getElementById(`${prefix}Cep`).value.replace(/\D/g, '');
+      if (cepDigits.length !== 8) {
+        showToast('Digite um CEP válido com 8 dígitos.', 'info');
+        return;
+      }
+      try {
+        const resp = await fetch(`https://viacep.com.br/ws/${cepDigits}/json/`);
+        if (!resp.ok) throw new Error('Falha na consulta');
+        const data = await resp.json();
+        if (data.erro) {
+          showToast('CEP não encontrado. Preencha o endereço manualmente.', 'info');
+          return;
+        }
+        document.getElementById(`${prefix}Rua`).value = data.logradouro || '';
+        document.getElementById(`${prefix}Bairro`).value = data.bairro || '';
+        document.getElementById(`${prefix}Cidade`).value = data.localidade || '';
+        document.getElementById(`${prefix}Uf`).value = data.uf || '';
+        document.getElementById(`${prefix}Numero`).focus();
+        showToast('Endereço preenchido automaticamente pelo CEP!');
+      } catch (err) {
+        showToast('Não foi possível consultar o CEP agora. Preencha manualmente.', 'info');
+      }
+    }
+
+    const uploadedImageData = { cli: null, aval: null };
+    let smartPasteTargetPrefix = 'cli';
+
+    function isValidCPF(digits) {
+      if (!digits || digits.length !== 11 || /^(\d)\1+$/.test(digits)) return false;
+      let sum = 0;
+      for (let i = 0; i < 9; i++) sum += parseInt(digits[i], 10) * (10 - i);
+      let d1 = (sum * 10) % 11;
+      if (d1 === 10) d1 = 0;
+      if (d1 !== parseInt(digits[9], 10)) return false;
+      sum = 0;
+      for (let i = 0; i < 10; i++) sum += parseInt(digits[i], 10) * (11 - i);
+      let d2 = (sum * 10) % 11;
+      if (d2 === 10) d2 = 0;
+      return d2 === parseInt(digits[10], 10);
+    }
+
+    function flashField(el) {
+      if (!el) return;
+      el.classList.add('ring-2', 'ring-[#bef533]/70', 'border-[#bef533]');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-[#bef533]/70', 'border-[#bef533]'), 1800);
+    }
+
+    function extractAndFillPartyData(rawText, prefix, sourceLabel) {
+      const text = String(rawText || '').replace(/\r/g, '\n');
+      const filled = [];
+      let foundCpfDigits = '';
+
+      // 1. CPF (formatted or 11 valid digits near CPF)
+      const cpfFormatted = text.match(/\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b/);
+      if (cpfFormatted) {
+        foundCpfDigits = cpfFormatted[1].replace(/\D/g, '');
+      } else {
+        const cpfLabel = text.match(/CPF[^\d]{0,12}(\d{11})/i);
+        if (cpfLabel) foundCpfDigits = cpfLabel[1];
+        else {
+          const all11 = text.match(/\b\d{11}\b/g) || [];
+          const valid = all11.find(d => isValidCPF(d));
+          if (valid) foundCpfDigits = valid;
+        }
+      }
+      if (foundCpfDigits) {
+        const el = document.getElementById(`${prefix}Cpf`);
+        el.value = maskCPF(foundCpfDigits);
+        flashField(el);
+        filled.push('CPF');
+      }
+
+      // 2. CNH Number (11 digits near CNH/REGISTRO, different from CPF)
+      let cnhDigits = '';
+      const cnhMatch = text.match(/(?:N[º°o.]?\s*REGISTRO|REGISTRO|CNH)[^\d]{0,18}(\d{9,11})/i);
+      if (cnhMatch && cnhMatch[1] !== foundCpfDigits) {
+        cnhDigits = cnhMatch[1];
+      } else {
+        const all11 = text.match(/\b\d{11}\b/g) || [];
+        const other = all11.find(d => d !== foundCpfDigits);
+        if (other) cnhDigits = other;
+      }
+      if (cnhDigits) {
+        const el = document.getElementById(`${prefix}CnhNum`);
+        el.value = cnhDigits;
+        flashField(el);
+        filled.push('Nº CNH');
+      }
+
+      // 3. Categoria CNH
+      const catMatch = text.match(/(?:CAT(?:EGORIA)?\.?\s*HAB\.?|CAT(?:EGORIA)?\.?|HAB\.?)\s*[:\-]?\s*(AB|AC|AD|AE|A|B|C|D|E)\b/i);
+      if (catMatch) {
+        const catVal = catMatch[1].toUpperCase();
+        const el = document.getElementById(`${prefix}CnhCat`);
+        el.value = catVal;
+        flashField(el);
+        filled.push('Categoria');
+      }
+
+      // 4. Validade CNH (DD/MM/AAAA -> YYYY-MM-DD)
+      let valDateISO = '';
+      const valLabel = text.match(/VALIDADE[^\d]{0,18}(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})/i);
+      if (valLabel) {
+        valDateISO = `${valLabel[3]}-${valLabel[2]}-${valLabel[1]}`;
+      } else {
+        const dates = [...text.matchAll(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/g)];
+        const futureDates = dates.filter(m => parseInt(m[3], 10) >= 2025);
+        if (futureDates.length > 0) {
+          futureDates.sort((a, b) => parseInt(b[3], 10) - parseInt(a[3], 10));
+          valDateISO = `${futureDates[0][3]}-${futureDates[0][2]}-${futureDates[0][1]}`;
+        }
+      }
+      if (valDateISO) {
+        const el = document.getElementById(`${prefix}CnhVal`);
+        el.value = valDateISO;
+        flashField(el);
+        filled.push('Validade CNH');
+      }
+
+      // 5. E-mail
+      const emailMatch = text.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/);
+      if (emailMatch) {
+        const el = document.getElementById(`${prefix}Email`);
+        el.value = emailMatch[0].toLowerCase();
+        flashField(el);
+        filled.push('E-mail');
+      }
+
+      // 6. Telefone
+      const phoneMatch = text.match(/(?:TEL(?:EFONE)?|CEL(?:ULAR)?|WHATS(?:APP)?|FONE)?\s*[:\-]?\s*(\(?\d{2}\)?\s*9\d{4}[\s\-]?\d{4}|\(\d{2}\)\s*\d{4}[\s\-]?\d{4})/i);
+      if (phoneMatch) {
+        const pDigits = phoneMatch[1].replace(/\D/g, '');
+        if (pDigits !== foundCpfDigits && pDigits !== cnhDigits) {
+          const el = document.getElementById(`${prefix}Telefone`);
+          el.value = maskPhone(pDigits);
+          flashField(el);
+          filled.push('Telefone');
+        }
+      }
+
+      // 7. Renda
+      const rendaMatch = text.match(/(?:RENDA|SAL[ÁA]RIO|GANHO)[^\dR$]{0,14}(?:R\$\s*)?([\d\.]+(?:,\d{1,2})?)/i);
+      if (rendaMatch) {
+        const val = parseBRNumber(rendaMatch[1]);
+        if (val > 0) {
+          const el = document.getElementById(`${prefix}Renda`);
+          el.value = formatNumBR(val, 2);
+          flashField(el);
+          filled.push('Renda');
+          updateIncomeCommitment(runSimulation());
+        }
+      }
+
+      // 8. CEP (and trigger ViaCEP!)
+      const cepMatch = text.match(/(?:CEP\s*[:\-]?\s*)?(\d{5}-\d{3})\b/i) || text.match(/CEP[^\d]{0,10}(\d{8})/i);
+      if (cepMatch) {
+        const el = document.getElementById(`${prefix}Cep`);
+        el.value = maskCEP(cepMatch[1]);
+        flashField(el);
+        filled.push('CEP');
+        lookupCEP(prefix);
+      }
+
+      // 9. Nome Completo
+      let nomeFound = '';
+      const nomeLabel = text.match(/(?:NOME\s+E\s+SOBRENOME|NOME\s+COMPLETO|NOME)\s*[:\-]?\s*\n?\s*([A-ZÀ-Úa-zà-ú][A-ZÀ-Úa-zà-ú\s]{5,60})/i);
+      if (nomeLabel) {
+        nomeFound = nomeLabel[1].split(/\n|\||CPF|RG|CNH|DATA|NASC/i)[0].trim();
+      } else if (sourceLabel === 'WhatsApp') {
+        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+        const cand = lines.find(l => /^[A-ZÀ-Úa-zà-ú\s]{6,60}$/.test(l) && l.includes(' '));
+        if (cand) nomeFound = cand;
+      }
+      if (nomeFound && nomeFound.length >= 5) {
+        const el = document.getElementById(`${prefix}Nome`);
+        el.value = nomeFound;
+        flashField(el);
+        filled.push('Nome');
+      }
+
+      if (filled.length > 0) {
+        showToast(`${sourceLabel}: preenchidos ${filled.join(', ')} (confira antes de enviar).`);
+      } else {
+        showToast(`${sourceLabel}: nenhum campo reconhecido automaticamente. Preencha manualmente ou tente uma foto mais nítida.`, 'info');
+      }
+      return filled;
+    }
+
+    let cachedPdfWorkerBlobUrl = null;
+
+    async function getSameOriginBlobUrl(scriptUrl) {
+      const resp = await fetch(scriptUrl, { mode: 'cors' });
+      if (!resp.ok) throw new Error('Falha ao baixar script auxiliar');
+      const code = await resp.text();
+      return URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+    }
+
+    function preprocessImageForOcr(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 1600;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgPixels = ctx.getImageData(0, 0, w, h);
+            const d = imgPixels.data;
+            // Grayscale + gentle contrast boost for sharper CNH/RG text
+            const contrast = 1.25;
+            const intercept = 128 * (1 - contrast);
+            for (let i = 0; i < d.length; i += 4) {
+              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+              const adj = Math.min(255, Math.max(0, gray * contrast + intercept));
+              d[i] = d[i + 1] = d[i + 2] = adj;
+            }
+            ctx.putImageData(imgPixels, 0, 0);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function extractTextFromPdf(file) {
+      if (typeof pdfjsLib === 'undefined') {
+        throw new Error('Biblioteca PDF.js indisponível');
+      }
+      // Google Sites / iframe-safe: load PDF.js worker as same-origin Blob URL
+      if (!cachedPdfWorkerBlobUrl) {
+        try {
+          cachedPdfWorkerBlobUrl = await getSameOriginBlobUrl('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js');
+        } catch (e) {
+          cachedPdfWorkerBlobUrl = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+        }
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = cachedPdfWorkerBlobUrl;
+      const arrayBuf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      let fullText = '';
+      for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
+        const page = await pdf.getPage(p);
+        const content = await page.getTextContent();
+        fullText += content.items.map(it => it.str).join(' ') + '\n';
+      }
+      return fullText;
+    }
+
+    async function runLocalOcr(prefix) {
+      const imgData = uploadedImageData[prefix];
+      if (!imgData) {
+        showToast('Anexe uma foto do documento primeiro.', 'info');
+        return;
+      }
+      if (typeof Tesseract === 'undefined') {
+        showToast('Motor OCR indisponível. Use o PDF da CNH Digital ou Colar WhatsApp.', 'info');
+        return;
+      }
+      const progWrap = document.getElementById(`${prefix}OcrProgressWrap`);
+      const statusEl = document.getElementById(`${prefix}OcrStatus`);
+      const pctEl = document.getElementById(`${prefix}OcrPct`);
+      const barEl = document.getElementById(`${prefix}OcrBar`);
+      const btn = document.getElementById(prefix === 'cli' ? 'btnRunOcrCli' : 'btnRunOcrAval');
+
+      progWrap.classList.remove('hidden');
+      btn.disabled = true;
+      btn.classList.add('opacity-50');
+      statusEl.textContent = 'Preparando imagem e motor OCR (compatível com iframe)...';
+      pctEl.textContent = '10%';
+      barEl.style.width = '10%';
+
+      let worker = null;
+      try {
+        const processedImg = await preprocessImageForOcr(imgData);
+        // Google Sites / iframe-safe Tesseract.js v5 config:
+        // - cacheMethod: 'none' avoids IndexedDB SecurityError in third-party iframes
+        // - workerBlobURL: true avoids cross-origin Worker SecurityError
+        // - All assets served from cdn.jsdelivr.net with CORS headers
+        worker = await Tesseract.createWorker('por', 1, {
+          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',
+          langPath: 'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0',
+          workerBlobURL: true,
+          cacheMethod: 'none',
+          logger: (m) => {
+            if (m.status === 'loading tesseract core') {
+              statusEl.textContent = 'Carregando núcleo OCR...';
+              pctEl.textContent = '25%';
+              barEl.style.width = '25%';
+            } else if (m.status === 'loading language traineddata') {
+              const p = Math.max(30, Math.round(30 + (m.progress || 0) * 30));
+              statusEl.textContent = 'Baixando dicionário português...';
+              pctEl.textContent = `${p}%`;
+              barEl.style.width = `${p}%`;
+            } else if (m.status === 'recognizing text') {
+              const p = Math.max(60, Math.round(60 + (m.progress || 0) * 40));
+              statusEl.textContent = 'Lendo texto da foto localmente...';
+              pctEl.textContent = `${p}%`;
+              barEl.style.width = `${p}%`;
+            }
+          }
+        });
+
+        const result = await worker.recognize(processedImg);
+        statusEl.textContent = 'Leitura concluída! Confira os campos preenchidos.';
+        pctEl.textContent = '100%';
+        barEl.style.width = '100%';
+        extractAndFillPartyData((result && result.data && result.data.text) || '', prefix, 'OCR Foto');
+      } catch (err) {
+        const msg = err && err.message ? err.message : 'bloqueio de segurança do iframe';
+        statusEl.textContent = `OCR bloqueado neste ambiente (${msg}). Use PDF da CNH Digital ou Colar WhatsApp.`;
+        showToast('O ambiente incorporado (ex: Google Sites) bloqueou o OCR. Use PDF da CNH Digital ou hospede o HTML direto.', 'info');
+      } finally {
+        if (worker) {
+          try { await worker.terminate(); } catch (e) {}
+        }
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+        setTimeout(() => progWrap.classList.add('hidden'), 6000);
+      }
+    }
+
+    function bindPhotoUpload(prefix, inputId, previewWrapId, previewImgId, pdfBadgeId, nameElId, statusMsgId, ocrBtnId, removeBtnId, stateKey) {
+      const input = document.getElementById(inputId);
+      const wrap = document.getElementById(previewWrapId);
+      const img = document.getElementById(previewImgId);
+      const pdfBadge = document.getElementById(pdfBadgeId);
+      const nameEl = document.getElementById(nameElId);
+      const statusMsg = document.getElementById(statusMsgId);
+      const ocrBtn = document.getElementById(ocrBtnId);
+      const removeBtn = document.getElementById(removeBtnId);
+
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        nameEl.textContent = file.name;
+        state[stateKey] = file.name;
+        wrap.classList.remove('hidden');
+        removeBtn.classList.remove('hidden');
+
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+          uploadedImageData[prefix] = null;
+          img.classList.add('hidden');
+          pdfBadge.classList.remove('hidden');
+          ocrBtn.classList.add('hidden');
+          statusMsg.textContent = 'Lendo texto do PDF da CNH Digital...';
+          try {
+            const pdfText = await extractTextFromPdf(file);
+            const filled = extractAndFillPartyData(pdfText, prefix, 'PDF CNH Digital');
+            statusMsg.textContent = filled.length > 0
+              ? `PDF lido! Campos preenchidos: ${filled.join(', ')}.`
+              : 'PDF anexado (sem texto selecionável — se for digitalizado, envie como foto para OCR).';
+          } catch (err) {
+            statusMsg.textContent = 'PDF anexado. Não foi possível extrair texto automaticamente.';
+            showToast('PDF anexado, mas a extração automática falhou. Preencha manualmente.', 'info');
+          }
+        } else {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            uploadedImageData[prefix] = e.target.result;
+            img.src = e.target.result;
+            img.classList.remove('hidden');
+            pdfBadge.classList.add('hidden');
+            ocrBtn.classList.remove('hidden');
+            statusMsg.textContent = 'Foto anexada! Clique em "Ler Dados da Foto (OCR)" para tentar extrair os campos.';
+            showToast('Foto anexada! Clique em Ler Dados da Foto (OCR) se desejar extrair os campos.');
+          };
+          reader.readAsDataURL(file);
+        }
+      });
+
+      ocrBtn.addEventListener('click', () => runLocalOcr(prefix));
+
+      removeBtn.addEventListener('click', () => {
+        input.value = '';
+        img.src = '';
+        img.classList.remove('hidden');
+        pdfBadge.classList.add('hidden');
+        ocrBtn.classList.add('hidden');
+        uploadedImageData[prefix] = null;
+        nameEl.textContent = '';
+        state[stateKey] = '';
+        wrap.classList.add('hidden');
+        removeBtn.classList.add('hidden');
+      });
+    }
+
+    function buildWhatsAppSummary(forceInternal = false) {
+      const sim = runSimulation();
+      if (state.clientMode && !forceInternal) {
+        return [
+          `*Simulação de Financiamento*`,
+          ``,
+          `• *Valor do Veículo:* ${formatBRL(sim.vehiclePrice)}`,
+          `• *Entrada:* ${formatBRL(sim.downPayment)} (${formatNumBR(sim.downPaymentPct, 1)}%)`,
+          `• *Prazo:* ${sim.term}x`,
+          `• *Parcela Estimada:* *${formatBRL(sim.installment)}*`,
+          ``,
+          `_Simulação sujeita à aprovação de crédito e confirmação na mesa financeira._`
+        ].join('\n');
+      }
+
+      const lines = [
+        `*Proposta F&I — Mesa de Crédito*`,
+        ``,
+        `*CONDIÇÕES DA OPERAÇÃO*`,
+        `• *Veículo:* ${formatBRL(sim.vehiclePrice)}`,
+        `• *Entrada:* ${formatBRL(sim.downPayment)} (${formatNumBR(sim.downPaymentPct, 1)}% • ${sim.tierInfo.label})`,
+        `• *Saldo Líquido:* ${formatBRL(sim.netVehicle)}`,
+        `• *TC + Registro:* ${formatBRL(sim.fees)}`,
+        ...(sim.extraEmbedded > 0.01 ? [`• *Outros Embutidos/Dif.:* ${formatBRL(sim.extraEmbedded)}`] : []),
+        `• *Seguro Prestamista:* ${formatBRL(sim.insValue)}`,
+        `• *IOF:* ${formatBRL(sim.iofValue)}`,
+        `• *Valor Financiado Total:* ${formatBRL(sim.financedTotal)}`,
+        `• *Prazo:* ${sim.term}x • *Tabela Retorno:* R${sim.returnLevel}`,
+        `• *Coeficiente:* ${formatNumBR(sim.coef, 6)} (Efetivo: ${formatNumBR(sim.effectiveCoefOnVehicle, 6)})`,
+        `• *Taxa Nominal:* ${formatNumBR(sim.monthlyRatePct, 2)}% a.m. | *CET:* ${formatNumBR(sim.cetMonthlyPct, 2)}% a.m.`,
+        `• *Parcela Final:* *${formatBRL(sim.installment)}*`
+      ];
+
+      const cli = getPartyData('cli');
+      if (cli.nome || cli.cpf || cli.telefone || cli.email || cli.profissao || cli.renda || cli.cnhNum || cli.endereco) {
+        lines.push('', `*DADOS DO CLIENTE*`);
+        if (cli.nome) lines.push(`• *Nome:* ${cli.nome}`);
+        if (cli.cpf) lines.push(`• *CPF:* ${cli.cpf}`);
+        if (cli.profissao) lines.push(`• *Profissão:* ${cli.profissao}`);
+        if (cli.renda) lines.push(`• *Renda:* R$ ${cli.renda}`);
+        if (cli.telefone) lines.push(`• *Telefone:* ${cli.telefone}`);
+        if (cli.email) lines.push(`• *E-mail:* ${cli.email}`);
+        if (cli.cnhNum || cli.cnhCat) lines.push(`• *CNH:* ${cli.cnhNum || '—'} ${cli.cnhCat ? `(Cat. ${cli.cnhCat})` : ''} ${cli.cnhVal ? `• Val. ${cli.cnhVal}` : ''}`.trim());
+        if (cli.endereco) lines.push(`• *Endereço:* ${cli.endereco}`);
+        if (state.clientPhotoName) lines.push(`• *Documento anexado:* ${state.clientPhotoName}`);
+      }
+
+      if (state.hasGuarantor) {
+        const av = getPartyData('aval');
+        lines.push('', `*DADOS DO AVALISTA (TEM AVAL: SIM)*`);
+        if (av.nome) lines.push(`• *Nome:* ${av.nome}`);
+        if (av.cpf) lines.push(`• *CPF:* ${av.cpf}`);
+        if (av.profissao) lines.push(`• *Profissão:* ${av.profissao}`);
+        if (av.renda) lines.push(`• *Renda:* R$ ${av.renda}`);
+        if (av.telefone) lines.push(`• *Telefone:* ${av.telefone}`);
+        if (av.email) lines.push(`• *E-mail:* ${av.email}`);
+        if (av.cnhNum || av.cnhCat) lines.push(`• *CNH:* ${av.cnhNum || '—'} ${av.cnhCat ? `(Cat. ${av.cnhCat})` : ''} ${av.cnhVal ? `• Val. ${av.cnhVal}` : ''}`.trim());
+        if (av.endereco) lines.push(`• *Endereço:* ${av.endereco}`);
+        if (state.avalPhotoName) lines.push(`• *RG/CNH Avalista anexado:* ${state.avalPhotoName}`);
+      }
+
+      return lines.join('\n');
+    }
+
+    function copyTextToClipboard(text, toastMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(toastMsg || (state.clientMode ? 'Resumo (Modo Cliente) copiado!' : 'Resumo completo F&I copiado!'));
+        }).catch(() => fallbackCopy(text, toastMsg));
+      } else {
+        fallbackCopy(text, toastMsg);
+      }
+    }
+
+    function fallbackCopy(text, toastMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(toastMsg || (state.clientMode ? 'Resumo (Modo Cliente) copiado!' : 'Resumo completo F&I copiado!'));
+      } catch (e) {
+        showToast('Use o botão Prévia para copiar manualmente.', 'info');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function setLtvAuto(enabled) {
+      state.ltvAuto = enabled;
+      const toggle = document.getElementById('ltvAutoToggle');
+      const dot = document.getElementById('ltvToggleDot');
+      toggle.checked = enabled;
+      if (enabled) dot.classList.add('translate-x-4');
+      else dot.classList.remove('translate-x-4');
+    }
+
+    function applyTerm(newTerm) {
+      const clamped = Math.max(1, Math.min(120, Math.round(newTerm)));
+      if (state.inputMode === 'coef') {
+        const cur = runSimulation();
+        state.monthlyRatePct = cur.monthlyRatePct;
+        state.inputMode = 'rate';
+        syncInputModeUI();
+        document.getElementById('inputRate').value = formatNumBR(state.monthlyRatePct, 2);
+      }
+      state.term = clamped;
+      document.getElementById('inputTerm').value = clamped;
+      updateAll();
+    }
+
+    function syncInputModeUI() {
+      const btnRate = document.getElementById('modeBtnRate');
+      const btnCoef = document.getElementById('modeBtnCoef');
+      const wrapRate = document.getElementById('rateInputContainer');
+      const wrapCoef = document.getElementById('coefInputContainer');
+
+      if (state.inputMode === 'rate') {
+        btnRate.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7371ff] text-white transition';
+        btnCoef.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+        wrapRate.classList.remove('hidden');
+        wrapCoef.classList.add('hidden');
+      } else {
+        btnCoef.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#7371ff] text-white transition';
+        btnRate.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white transition';
+        wrapCoef.classList.remove('hidden');
+        wrapRate.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. EVENT LISTENERS
+    // =========================================================================
+    function bindEvents() {
+      const inputVehicle = document.getElementById('inputVehiclePrice');
+      const inputDownVal = document.getElementById('inputDownPaymentValue');
+      const inputDownPct = document.getElementById('inputDownPaymentPct');
+      const sliderDownPct = document.getElementById('sliderDownPaymentPct');
+      const inputFinDirect = document.getElementById('inputFinancedDirect');
+      const inputTerm = document.getElementById('inputTerm');
+      const inputRate = document.getElementById('inputRate');
+      const inputCoef = document.getElementById('inputCoef');
+      const inputTarget = document.getElementById('inputTargetInstallment');
+
+      // Target installment
+      inputTarget.addEventListener('input', () => { state.targetInstallment = Math.max(1, parseBRNumber(inputTarget.value)); updateAll(); });
+      inputTarget.addEventListener('blur', () => { inputTarget.value = formatNumBR(state.targetInstallment, 2); });
+
+      // Vehicle & Down payment
+      inputVehicle.addEventListener('input', () => {
+        state.vehiclePrice = Math.max(0, parseBRNumber(inputVehicle.value));
+        state.downPaymentValue = Math.min(state.vehiclePrice, state.vehiclePrice * (state.downPaymentPct / 100));
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        updateAll();
+      });
+      inputVehicle.addEventListener('blur', () => { inputVehicle.value = formatNumBR(state.vehiclePrice, 2); });
+
+      inputDownVal.addEventListener('input', () => {
+        const val = Math.max(0, parseBRNumber(inputDownVal.value));
+        state.downPaymentValue = Math.min(state.vehiclePrice, val);
+        state.downPaymentPct = state.vehiclePrice > 0 ? (state.downPaymentValue / state.vehiclePrice) * 100 : 0;
+        inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+        sliderDownPct.value = Math.min(80, Math.round(state.downPaymentPct));
+        updateAll();
+      });
+      inputDownVal.addEventListener('blur', () => { inputDownVal.value = formatNumBR(state.downPaymentValue, 2); });
+
+      inputDownPct.addEventListener('input', () => {
+        const pct = Math.min(100, Math.max(0, parseBRNumber(inputDownPct.value)));
+        state.downPaymentPct = pct;
+        state.downPaymentValue = state.vehiclePrice * (pct / 100);
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        sliderDownPct.value = Math.min(80, Math.round(pct));
+        updateAll();
+      });
+      inputDownPct.addEventListener('blur', () => { inputDownPct.value = formatNumBR(state.downPaymentPct, 2); });
+
+      sliderDownPct.addEventListener('input', () => {
+        const pct = parseFloat(sliderDownPct.value) || 0;
+        state.downPaymentPct = pct;
+        state.downPaymentValue = state.vehiclePrice * (pct / 100);
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        inputDownPct.value = formatNumBR(pct, 2);
+        updateAll();
+      });
+
+      document.getElementById('btnApplyNextTier').addEventListener('click', () => {
+        state.downPaymentPct = nextTierTargetPct;
+        state.downPaymentValue = state.vehiclePrice * (nextTierTargetPct / 100);
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+        sliderDownPct.value = Math.min(80, Math.round(state.downPaymentPct));
+        updateAll();
+        showToast(`Entrada ajustada para ${nextTierTargetPct}% — nova faixa de taxa aplicada!`);
+      });
+
+      // Financed Direct Edit
+      const finBtnCosts = document.getElementById('finEditModeCosts');
+      const finBtnDown = document.getElementById('finEditModeDown');
+      finBtnCosts.addEventListener('click', () => {
+        state.finEditMode = 'costs';
+        finBtnCosts.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition';
+        finBtnDown.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition';
+        document.getElementById('finDirectHelper').textContent =
+          'Digite o valor financiado aprovado pelo banco para decompor automaticamente os custos embutidos.';
+      });
+      finBtnDown.addEventListener('click', () => {
+        state.finEditMode = 'down';
+        finBtnDown.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition';
+        finBtnCosts.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition';
+        document.getElementById('finDirectHelper').textContent =
+          'Ao digitar o valor financiado desejado, a entrada é recalculada automaticamente.';
+      });
+
+      inputFinDirect.addEventListener('focus', () => { isEditingFinancedDirect = true; });
+      inputFinDirect.addEventListener('input', () => {
+        const desiredFin = Math.max(0, parseBRNumber(inputFinDirect.value));
+        const iofRate = calcIofRate(state.term);
+        const cur = runSimulation();
+        if (state.finEditMode === 'costs') {
+          const desiredPreIof = state.iofAuto ? desiredFin / (1 + iofRate) : Math.max(0, desiredFin - cur.iofValue);
+          const knownPreIof = cur.netVehicle + state.tc + state.reg + cur.insValue;
+          state.extraEmbedded = Math.max(0, desiredPreIof - knownPreIof);
+        } else {
+          state.extraEmbedded = 0;
+          const desiredPreIof = state.iofAuto ? desiredFin / (1 + iofRate) : Math.max(0, desiredFin - cur.iofValue);
+          const desiredNetVehicle = Math.max(0, desiredPreIof - (state.tc + state.reg + cur.insValue));
+          const newDown = Math.min(state.vehiclePrice, Math.max(0, state.vehiclePrice - desiredNetVehicle));
+          state.downPaymentValue = newDown;
+          state.downPaymentPct = state.vehiclePrice > 0 ? (newDown / state.vehiclePrice) * 100 : 0;
+          inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+          inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+          sliderDownPct.value = Math.min(80, Math.round(state.downPaymentPct));
+        }
+        updateAll();
+      });
+      inputFinDirect.addEventListener('blur', () => {
+        isEditingFinancedDirect = false;
+        inputFinDirect.value = formatNumBR(runSimulation().financedTotal, 2);
+      });
+      document.getElementById('btnClearExtraEmbedded').addEventListener('click', () => {
+        state.extraEmbedded = 0;
+        updateAll();
+        showToast('Diferença embutida zerada.', 'info');
+      });
+
+      // LTV Auto & tiers
+      document.getElementById('ltvAutoToggle').addEventListener('change', (e) => {
+        setLtvAuto(e.target.checked);
+        if (state.ltvAuto && state.inputMode === 'coef') {
+          state.inputMode = 'rate';
+          syncInputModeUI();
+        }
+        updateAll();
+      });
+      [['tierRate0', 't0'], ['tierRate20', 't20'], ['tierRate30', 't30'], ['tierRate50', 't50']].forEach(([id, key]) => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => { state.ltvTiers[key] = Math.max(0, parseBRNumber(el.value)); updateAll(); });
+        el.addEventListener('blur', () => { el.value = formatNumBR(state.ltvTiers[key], 2); });
+      });
+
+      document.querySelectorAll('.ret-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.returnLevel = parseInt(btn.dataset.return, 10);
+          if (state.inputMode === 'coef') { state.inputMode = 'rate'; syncInputModeUI(); }
+          updateAll();
+        });
+      });
+
+      // Term
+      document.querySelectorAll('.term-quick-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyTerm(parseInt(btn.dataset.term, 10)));
+      });
+      inputTerm.addEventListener('input', () => {
+        const t = parseInt(inputTerm.value, 10);
+        if (Number.isFinite(t) && t >= 1 && t <= 120) { state.term = t; updateAll(); }
+      });
+
+      // Mode Rate vs Coef
+      document.getElementById('modeBtnRate').addEventListener('click', () => {
+        if (state.inputMode === 'rate') return;
+        const cur = runSimulation();
+        state.monthlyRatePct = Math.max(0, cur.monthlyRatePct - state.returnLevel * 0.10);
+        state.inputMode = 'rate';
+        inputRate.value = formatNumBR(cur.monthlyRatePct, 2);
+        syncInputModeUI();
+        updateAll();
+      });
+      document.getElementById('modeBtnCoef').addEventListener('click', () => {
+        if (state.inputMode === 'coef') return;
+        const cur = runSimulation();
+        state.manualCoef = cur.coef;
+        state.inputMode = 'coef';
+        inputCoef.value = formatNumBR(state.manualCoef, 6);
+        syncInputModeUI();
+        updateAll();
+      });
+      inputRate.addEventListener('input', () => {
+        setLtvAuto(false);
+        state.monthlyRatePct = Math.max(0, parseBRNumber(inputRate.value) - state.returnLevel * 0.10);
+        updateAll();
+      });
+      inputRate.addEventListener('blur', () => { inputRate.value = formatNumBR(runSimulation().monthlyRatePct, 2); });
+      inputCoef.addEventListener('input', () => { state.manualCoef = Math.max(0, parseBRNumber(inputCoef.value)); updateAll(); });
+      inputCoef.addEventListener('blur', () => { inputCoef.value = formatNumBR(state.manualCoef, 6); });
+
+      // Costs Accordion
+      document.getElementById('toggleCostsBtn').addEventListener('click', () => {
+        document.getElementById('costsAccordionBody').classList.toggle('hidden');
+        document.getElementById('costsChevron').classList.toggle('rotate-180');
+      });
+      const inputTC = document.getElementById('inputTC');
+      inputTC.addEventListener('input', () => { state.tc = Math.max(0, parseBRNumber(inputTC.value)); updateAll(); });
+      inputTC.addEventListener('blur', () => { inputTC.value = formatNumBR(state.tc, 2); });
+      const inputReg = document.getElementById('inputReg');
+      inputReg.addEventListener('input', () => { state.reg = Math.max(0, parseBRNumber(inputReg.value)); updateAll(); });
+      inputReg.addEventListener('blur', () => { inputReg.value = formatNumBR(state.reg, 2); });
+
+      const insBtnVal = document.getElementById('insModeBtnVal');
+      const insBtnPct = document.getElementById('insModeBtnPct');
+      const insValWrap = document.getElementById('insValWrap');
+      const insPctWrap = document.getElementById('insPctWrap');
+      const inputInsVal = document.getElementById('inputInsValue');
+      const inputInsPct = document.getElementById('inputInsPct');
+
+      insBtnVal.addEventListener('click', () => {
+        const sim = runSimulation();
+        state.insMode = 'value';
+        state.insValue = sim.insValue;
+        inputInsVal.value = formatNumBR(state.insValue, 2);
+        insBtnVal.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition';
+        insBtnPct.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition';
+        insValWrap.classList.remove('hidden');
+        insPctWrap.classList.add('hidden');
+        updateAll();
+      });
+      insBtnPct.addEventListener('click', () => {
+        const sim = runSimulation();
+        state.insMode = 'pct';
+        state.insPct = sim.netVehicle > 0 ? (sim.insValue / sim.netVehicle) * 100 : 0;
+        inputInsPct.value = formatNumBR(state.insPct, 2);
+        insBtnPct.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#7371ff] text-white transition';
+        insBtnVal.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-zinc-400 hover:text-white transition';
+        insPctWrap.classList.remove('hidden');
+        insValWrap.classList.add('hidden');
+        updateAll();
+      });
+      inputInsVal.addEventListener('input', () => { state.insValue = Math.max(0, parseBRNumber(inputInsVal.value)); updateAll(); });
+      inputInsVal.addEventListener('blur', () => { inputInsVal.value = formatNumBR(state.insValue, 2); });
+      inputInsPct.addEventListener('input', () => { state.insPct = Math.max(0, parseBRNumber(inputInsPct.value)); updateAll(); });
+      inputInsPct.addEventListener('blur', () => { inputInsPct.value = formatNumBR(state.insPct, 2); });
+
+      const iofToggle = document.getElementById('iofAutoToggle');
+      const iofDot = document.getElementById('iofToggleDot');
+      const inputIOF = document.getElementById('inputIOF');
+      iofToggle.addEventListener('change', () => {
+        state.iofAuto = iofToggle.checked;
+        if (state.iofAuto) iofDot.classList.add('translate-x-4');
+        else { iofDot.classList.remove('translate-x-4'); state.iofManual = parseBRNumber(inputIOF.value); }
+        updateAll();
+      });
+      inputIOF.addEventListener('input', () => { if (!state.iofAuto) { state.iofManual = Math.max(0, parseBRNumber(inputIOF.value)); updateAll(); } });
+      inputIOF.addEventListener('blur', () => { if (!state.iofAuto) inputIOF.value = formatNumBR(state.iofManual, 2); });
+
+      // Apply Scenarios
+      document.getElementById('btnApplyScenario1').addEventListener('click', () => {
+        const newDown = lastScenarioData.downPayment;
+        if (newDown === undefined) return;
+        if (state.insMode === 'pct') {
+          const cur = runSimulation();
+          state.insMode = 'value';
+          state.insValue = cur.insValue;
+          inputInsVal.value = formatNumBR(state.insValue, 2);
+          insValWrap.classList.remove('hidden');
+          insPctWrap.classList.add('hidden');
+        }
+        state.downPaymentValue = newDown;
+        state.downPaymentPct = state.vehiclePrice > 0 ? (newDown / state.vehiclePrice) * 100 : 0;
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+        sliderDownPct.value = Math.min(80, Math.round(state.downPaymentPct));
+        updateAll();
+        showToast(`Cenário 1 aplicado! Nova entrada: ${formatBRL(newDown)}`);
+      });
+
+      document.getElementById('btnApplyScenario2').addEventListener('click', () => {
+        if (!lastScenarioData.bestTerm) return;
+        applyTerm(lastScenarioData.bestTerm);
+        showToast(`Cenário 2 aplicado! Prazo ajustado para ${lastScenarioData.bestTerm}x`);
+      });
+
+      document.getElementById('btnApplyScenario3Rate').addEventListener('click', () => {
+        if (lastScenarioData.targetRatePct === undefined) return;
+        setLtvAuto(false);
+        state.returnLevel = 0;
+        state.inputMode = 'rate';
+        state.monthlyRatePct = lastScenarioData.targetRatePct;
+        inputRate.value = formatNumBR(state.monthlyRatePct, 2);
+        syncInputModeUI();
+        updateAll();
+        showToast(`Cenário 3A aplicado! Taxa ajustada para ${formatNumBR(state.monthlyRatePct, 2)}% a.m.`);
+      });
+
+      document.getElementById('btnApplyScenario3Disc').addEventListener('click', () => {
+        if (!lastScenarioData.newVehiclePrice) return;
+        if (state.insMode === 'pct') {
+          const cur = runSimulation();
+          state.insMode = 'value';
+          state.insValue = cur.insValue;
+          inputInsVal.value = formatNumBR(state.insValue, 2);
+          insValWrap.classList.remove('hidden');
+          insPctWrap.classList.add('hidden');
+        }
+        state.vehiclePrice = lastScenarioData.newVehiclePrice;
+        state.downPaymentPct = state.vehiclePrice > 0 ? (state.downPaymentValue / state.vehiclePrice) * 100 : 0;
+        inputVehicle.value = formatNumBR(state.vehiclePrice, 2);
+        inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+        sliderDownPct.value = Math.min(80, Math.round(state.downPaymentPct));
+        updateAll();
+        showToast(`Cenário 3B aplicado! Novo valor do veículo: ${formatBRL(state.vehiclePrice)}`);
+      });
+
+      // Client & Guarantor form interactions
+      ['cli', 'aval'].forEach(prefix => {
+        const profSel = document.getElementById(`${prefix}Profissao`);
+        const profOutraWrap = document.getElementById(`${prefix}ProfissaoOutraWrap`);
+        profSel.addEventListener('change', () => {
+          if (profSel.value === '__OUTRO__') {
+            profOutraWrap.classList.remove('hidden');
+            document.getElementById(`${prefix}ProfissaoOutra`).focus();
+          } else {
+            profOutraWrap.classList.add('hidden');
+          }
+        });
+
+        const cpfEl = document.getElementById(`${prefix}Cpf`);
+        cpfEl.addEventListener('input', () => { cpfEl.value = maskCPF(cpfEl.value); });
+
+        const telEl = document.getElementById(`${prefix}Telefone`);
+        telEl.addEventListener('input', () => { telEl.value = maskPhone(telEl.value); });
+
+        const cepEl = document.getElementById(`${prefix}Cep`);
+        cepEl.addEventListener('input', () => {
+          cepEl.value = maskCEP(cepEl.value);
+          if (cepEl.value.replace(/\D/g, '').length === 8) lookupCEP(prefix);
+        });
+
+        const rendaEl = document.getElementById(`${prefix}Renda`);
+        rendaEl.addEventListener('input', () => { updateIncomeCommitment(runSimulation()); });
+        rendaEl.addEventListener('blur', () => {
+          const val = parseBRNumber(rendaEl.value);
+          rendaEl.value = val > 0 ? formatNumBR(val, 2) : '';
+          updateIncomeCommitment(runSimulation());
+        });
+      });
+
+      document.getElementById('btnBuscarCepCli').addEventListener('click', () => lookupCEP('cli'));
+      document.getElementById('btnBuscarCepAval').addEventListener('click', () => lookupCEP('aval'));
+
+      bindPhotoUpload('cli', 'clientDocPhoto', 'clientPhotoPreviewWrap', 'clientPhotoPreview', 'clientPdfBadge', 'clientPhotoName', 'clientDocStatusMsg', 'btnRunOcrCli', 'btnRemoveClientPhoto', 'clientPhotoName');
+      bindPhotoUpload('aval', 'avalDocPhoto', 'avalPhotoPreviewWrap', 'avalPhotoPreview', 'avalPdfBadge', 'avalPhotoName', 'avalDocStatusMsg', 'btnRunOcrAval', 'btnRemoveAvalPhoto', 'avalPhotoName');
+
+      // Smart Paste WhatsApp Modal
+      const spModal = document.getElementById('smartPasteModal');
+      const spTitle = document.getElementById('smartPasteTitle');
+      const spInput = document.getElementById('smartPasteInput');
+      const openSmartPaste = (prefix) => {
+        smartPasteTargetPrefix = prefix;
+        spTitle.textContent = prefix === 'cli' ? 'Colar Dados do WhatsApp — Cliente' : 'Colar Dados do WhatsApp — Avalista';
+        spInput.value = '';
+        spModal.classList.remove('hidden');
+        setTimeout(() => spInput.focus(), 50);
+      };
+      const closeSmartPaste = () => spModal.classList.add('hidden');
+      document.getElementById('btnSmartPasteCli').addEventListener('click', () => openSmartPaste('cli'));
+      document.getElementById('btnSmartPasteAval').addEventListener('click', () => openSmartPaste('aval'));
+      document.getElementById('closeSmartPasteBtn').addEventListener('click', closeSmartPaste);
+      document.getElementById('closeSmartPasteBtn2').addEventListener('click', closeSmartPaste);
+      spModal.addEventListener('click', (e) => { if (e.target === spModal) closeSmartPaste(); });
+      document.getElementById('btnExecuteSmartPaste').addEventListener('click', () => {
+        const txt = spInput.value.trim();
+        if (!txt) {
+          showToast('Cole algum texto antes de extrair.', 'info');
+          return;
+        }
+        extractAndFillPartyData(txt, smartPasteTargetPrefix, 'WhatsApp');
+        closeSmartPaste();
+      });
+
+      // Tem Aval? Toggle
+      const avalBtnNao = document.getElementById('avalBtnNao');
+      const avalBtnSim = document.getElementById('avalBtnSim');
+      const avalSec = document.getElementById('avalistaSection');
+
+      avalBtnNao.addEventListener('click', () => {
+        state.hasGuarantor = false;
+        avalBtnNao.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-[#252529] text-white transition';
+        avalBtnSim.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+        avalSec.classList.add('hidden');
+        updateIncomeCommitment(runSimulation());
+      });
+      avalBtnSim.addEventListener('click', () => {
+        state.hasGuarantor = true;
+        avalBtnSim.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-[#bef533] text-[#121212] transition';
+        avalBtnNao.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-zinc-400 hover:text-white transition';
+        avalSec.classList.remove('hidden');
+        updateIncomeCommitment(runSimulation());
+      });
+
+      // Clear Form
+      document.getElementById('btnClearForm').addEventListener('click', () => {
+        const ids = [
+          'cliNome','cliCpf','cliProfissao','cliProfissaoOutra','cliRenda','cliEmail','cliTelefone','cliCnhNum','cliCnhCat','cliCnhVal',
+          'cliCep','cliRua','cliNumero','cliComplemento','cliBairro','cliCidade','cliUf',
+          'avalNome','avalCpf','avalProfissao','avalProfissaoOutra','avalRenda','avalEmail','avalTelefone','avalCnhNum','avalCnhCat','avalCnhVal',
+          'avalCep','avalRua','avalNumero','avalComplemento','avalBairro','avalCidade','avalUf'
+        ];
+        ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        document.getElementById('cliProfissaoOutraWrap').classList.add('hidden');
+        document.getElementById('avalProfissaoOutraWrap').classList.add('hidden');
+        document.getElementById('btnRemoveClientPhoto').click();
+        document.getElementById('btnRemoveAvalPhoto').click();
+        avalBtnNao.click();
+        showToast('Ficha cadastral limpa.', 'info');
+      });
+
+      // Copy Full Dossier
+      document.getElementById('btnCopyFullDossier').addEventListener('click', () => {
+        copyTextToClipboard(buildWhatsAppSummary(true), 'Proposta + Ficha completa copiada para a Mesa F&I!');
+      });
+
+      // Client Mode Toggle & Top WhatsApp Controls
+      const clientToggle = document.getElementById('clientModeToggle');
+      const clientDot = document.getElementById('clientModeDot');
+      clientToggle.addEventListener('change', () => {
+        state.clientMode = clientToggle.checked;
+        if (state.clientMode) clientDot.classList.add('translate-x-4');
+        else clientDot.classList.remove('translate-x-4');
+      });
+
+      document.getElementById('btnCopyWhatsApp').addEventListener('click', () => {
+        copyTextToClipboard(buildWhatsAppSummary(false));
+      });
+
+      const modal = document.getElementById('whatsappModal');
+      document.getElementById('btnPreviewWhatsApp').addEventListener('click', () => {
+        document.getElementById('whatsappPreviewText').value = buildWhatsAppSummary(false);
+        document.getElementById('modalModeBadge').textContent = state.clientMode
+          ? 'Modo Cliente (dados internos e ficha ocultos)'
+          : 'Modo Mesa F&I (proposta + ficha do cliente)';
+        modal.classList.remove('hidden');
+      });
+      const closeModal = () => modal.classList.add('hidden');
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      document.getElementById('closeModalBtn2').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+      document.getElementById('modalCopyBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('whatsappPreviewText').value);
+        closeModal();
+      });
+
+      // Reset Defaults
+      document.getElementById('btnResetDefaults').addEventListener('click', () => {
+        Object.assign(state, DEFAULTS, { ltvTiers: { ...DEFAULTS.ltvTiers } });
+        inputVehicle.value = formatNumBR(state.vehiclePrice, 2);
+        inputDownVal.value = formatNumBR(state.downPaymentValue, 2);
+        inputDownPct.value = formatNumBR(state.downPaymentPct, 2);
+        sliderDownPct.value = state.downPaymentPct;
+        inputTerm.value = state.term;
+        inputRate.value = formatNumBR(state.monthlyRatePct, 2);
+        inputCoef.value = formatNumBR(state.manualCoef, 6);
+        document.getElementById('tierRate0').value = formatNumBR(state.ltvTiers.t0, 2);
+        document.getElementById('tierRate20').value = formatNumBR(state.ltvTiers.t20, 2);
+        document.getElementById('tierRate30').value = formatNumBR(state.ltvTiers.t30, 2);
+        document.getElementById('tierRate50').value = formatNumBR(state.ltvTiers.t50, 2);
+        inputTC.value = formatNumBR(state.tc, 2);
+        inputReg.value = formatNumBR(state.reg, 2);
+        inputInsVal.value = formatNumBR(state.insValue, 2);
+        inputTarget.value = formatNumBR(state.targetInstallment, 2);
+        setLtvAuto(true);
+        iofToggle.checked = true;
+        iofDot.classList.add('translate-x-4');
+        insValWrap.classList.remove('hidden');
+        insPctWrap.classList.add('hidden');
+        syncInputModeUI();
+        updateAll();
+        showToast('Simulador restaurado para os valores padrão', 'info');
+      });
+    }
+
+    // =========================================================================
+    // 7. INITIALIZE
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      populateProfessions('cliProfissao');
+      populateProfessions('avalProfissao');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      bindEvents();
+      updateAll();
+    });
+  </script>
+</body>
+</html>
