@@ -849,10 +849,16 @@
                 <div id="clientDocStatusMsg" class="mt-0.5 text-[11px] text-[#bef533]">Documento anexado à ficha.</div>
               </div>
             </div>
-            <button id="btnRunOcrCli" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition">
-              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-              <span>Ler Dados da Foto (OCR)</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnRotateCli" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-zinc-200 border border-[#3a3a44] transition" title="Gira a foto 90° caso a CNH esteja deitada">
+                <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                <span>Girar 90°</span>
+              </button>
+              <button id="btnRunOcrCli" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#bef533] hover:bg-[#aef018] text-[#121212] transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                <span>Ler Dados da Foto (OCR)</span>
+              </button>
+            </div>
           </div>
 
           <div id="cliOcrProgressWrap" class="hidden space-y-1.5 pt-1">
@@ -1064,10 +1070,16 @@
                     <div id="avalDocStatusMsg" class="mt-0.5 text-[11px] text-[#bef533]">Documento do avalista anexado.</div>
                   </div>
                 </div>
-                <button id="btnRunOcrAval" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#7371ff] hover:bg-[#5e5cf0] text-white transition">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                  <span>Ler Dados da Foto (OCR)</span>
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btnRotateAval" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[#252529] hover:bg-[#32323a] text-zinc-200 border border-[#3a3a44] transition" title="Gira a foto 90° caso a CNH esteja deitada">
+                    <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                    <span>Girar 90°</span>
+                  </button>
+                  <button id="btnRunOcrAval" type="button" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#7371ff] hover:bg-[#5e5cf0] text-white transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Ler Dados da Foto (OCR)</span>
+                  </button>
+                </div>
               </div>
 
               <div id="avalOcrProgressWrap" class="hidden space-y-1.5 pt-1">
@@ -2024,18 +2036,20 @@
       setTimeout(() => el.classList.remove('ring-2', 'ring-[#bef533]/70', 'border-[#bef533]'), 1800);
     }
 
-    function extractAndFillPartyData(rawText, prefix, sourceLabel) {
+    function extractAndFillPartyData(rawText, prefix, sourceLabel, silent = false) {
       const text = String(rawText || '').replace(/\r/g, '\n');
       const filled = [];
       let foundCpfDigits = '';
 
-      // 1. CPF (formatted or 11 valid digits near CPF)
-      const cpfFormatted = text.match(/\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b/);
+      // 1. CPF (tolerante a ruído de OCR como vírgula/espaço no lugar de ponto)
+      const cpfFormatted = text.match(/\b(\d{3}[\.,\s]\d{3}[\.,\s]\d{3}[\-\.,\s]\d{2})\b/);
       if (cpfFormatted) {
-        foundCpfDigits = cpfFormatted[1].replace(/\D/g, '');
-      } else {
-        const cpfLabel = text.match(/CPF[^\d]{0,12}(\d{11})/i);
-        if (cpfLabel) foundCpfDigits = cpfLabel[1];
+        const cand = cpfFormatted[1].replace(/\D/g, '');
+        if (cand.length === 11) foundCpfDigits = cand;
+      }
+      if (!foundCpfDigits) {
+        const cpfLabel = text.match(/CPF[^\d]{0,16}(\d{3}[\.,\s]?\d{3}[\.,\s]?\d{3}[\-\.,\s]?\d{2})/i);
+        if (cpfLabel) foundCpfDigits = cpfLabel[1].replace(/\D/g, '');
         else {
           const all11 = text.match(/\b\d{11}\b/g) || [];
           const valid = all11.find(d => isValidCPF(d));
@@ -2066,27 +2080,45 @@
         filled.push('Nº CNH');
       }
 
-      // 3. Categoria CNH
-      const catMatch = text.match(/(?:CAT(?:EGORIA)?\.?\s*HAB\.?|CAT(?:EGORIA)?\.?|HAB\.?)\s*[:\-]?\s*(AB|AC|AD|AE|A|B|C|D|E)\b/i);
-      if (catMatch) {
-        const catVal = catMatch[1].toUpperCase();
+      // 3. Categoria CNH (CNH Nova: vem na mesma linha logo após o Nº Registro; evita falso positivo em HABILITAÇÃO ou selo D/ACC)
+      let catVal = '';
+      if (cnhDigits) {
+        const afterReg = text.match(new RegExp(cnhDigits + '[^\\nA-Z]{0,12}\\b(AB|AC|AD|AE|A|B|C|D|E)\\b', 'i'));
+        if (afterReg) catVal = afterReg[1].toUpperCase();
+      }
+      if (!catVal) {
+        // Procura explicitamente após "CAT HAB" ou "CATEGORIA" (nunca "HAB" solto de "HABILITAÇÃO")
+        const catMatch = text.match(/(?:CAT\.?\s*HAB\.?|CATEGORIA)\s*[:\-]?\s*(?:\n\s*)?(AB|AC|AD|AE|A|B|C|D|E)\b/i);
+        if (catMatch) catVal = catMatch[1].toUpperCase();
+      }
+      if (!catVal && sourceLabel === 'WhatsApp') {
+        const waCat = text.match(/\bCAT(?:EGORIA)?\.?\s*[:\-]?\s*(AB|AC|AD|AE|A|B|C|D|E)\b/i);
+        if (waCat) catVal = waCat[1].toUpperCase();
+      }
+      if (catVal) {
         const el = document.getElementById(`${prefix}CnhCat`);
         el.value = catVal;
         flashField(el);
         filled.push('Categoria');
       }
 
-      // 4. Validade CNH (DD/MM/AAAA -> YYYY-MM-DD)
+      // 4. Validade CNH (Na CNH Nova, 4a DATA EMISSÃO e 4b VALIDADE ficam lado a lado; a Validade é SEMPRE a maior/mais futura data do documento!)
       let valDateISO = '';
-      const valLabel = text.match(/VALIDADE[^\d]{0,18}(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})/i);
-      if (valLabel) {
-        valDateISO = `${valLabel[3]}-${valLabel[2]}-${valLabel[1]}`;
-      } else {
-        const dates = [...text.matchAll(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/g)];
-        const futureDates = dates.filter(m => parseInt(m[3], 10) >= 2025);
-        if (futureDates.length > 0) {
-          futureDates.sort((a, b) => parseInt(b[3], 10) - parseInt(a[3], 10));
-          valDateISO = `${futureDates[0][3]}-${futureDates[0][2]}-${futureDates[0][1]}`;
+      const allDates = [...text.matchAll(/\b(\d{2})[\/\-.](\d{2})[\/\-.](20\d{2})\b/g)].map(m => {
+        const dd = parseInt(m[1], 10), mm = parseInt(m[2], 10), yyyy = parseInt(m[3], 10);
+        if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+        return { iso: `${m[3]}-${m[2]}-${m[1]}`, sortKey: yyyy * 10000 + mm * 100 + dd };
+      }).filter(Boolean);
+
+      if (sourceLabel === 'WhatsApp') {
+        const waVal = text.match(/VALIDADE[^\d]{0,18}(\d{2})[\/\-.](\d{2})[\/\-.](\d{4})/i);
+        if (waVal) valDateISO = `${waVal[3]}-${waVal[2]}-${waVal[1]}`;
+      }
+      if (!valDateISO && allDates.length > 0) {
+        // Na CNH, entre Nascimento, 1ª Habilitação, Emissão e Validade, a Validade é sempre a data mais alta
+        allDates.sort((a, b) => b.sortKey - a.sortKey);
+        if (allDates[0].sortKey >= 20200101) {
+          valDateISO = allDates[0].iso;
         }
       }
       if (valDateISO) {
@@ -2140,27 +2172,57 @@
         lookupCEP(prefix);
       }
 
-      // 9. Nome Completo
+      // 9. Nome Completo (CNH Nova: pula a linha inteira de "2 e 1 NOME E SOBRENOME" e lê a linha de baixo, limpando datas/1ª Habilitação)
       let nomeFound = '';
-      const nomeLabel = text.match(/(?:NOME\s+E\s+SOBRENOME|NOME\s+COMPLETO|NOME)\s*[:\-]?\s*\n?\s*([A-ZÀ-Úa-zà-ú][A-ZÀ-Úa-zà-ú\s]{5,60})/i);
-      if (nomeLabel) {
-        nomeFound = nomeLabel[1].split(/\n|\||CPF|RG|CNH|DATA|NASC/i)[0].trim();
-      } else if (sourceLabel === 'WhatsApp') {
-        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-        const cand = lines.find(l => /^[A-ZÀ-Úa-zà-ú\s]{6,60}$/.test(l) && l.includes(' '));
-        if (cand) nomeFound = cand;
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      const bannedNameWords = /SOBRENOME|HABILITA|CARTEIRA|REPUBLICA|MINISTERIO|SECRETARIA|NACIONAL|FILIA|NASCIMENTO|VALIDADE|EMISSAO|DRIVER|PERMISO/i;
+
+      const cleanCandidateName = (str) => {
+        return String(str || '')
+          .replace(/\d{2}[\/\-.]\d{2}[\/\-.]\d{4}.*$/, '') // remove data da coluna 1ª Habilitação à direita
+          .replace(/[^A-ZÀ-Úa-zà-ú\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      };
+
+      // Tenta achar a linha do rótulo "NOME E SOBRENOME" ou "NOME" e pegar a PRÓXIMA linha válida
+      for (let i = 0; i < lines.length; i++) {
+        if (/(?:2\s*e\s*1|NOME\s+E\s+SOBRENOME|NOME\s+COMPLETO|\bNOME\b)/i.test(lines[i])) {
+          // Se for WhatsApp ("Nome: João Silva"), pega o que está após os dois-pontos na mesma linha
+          const sameLine = lines[i].match(/(?:NOME\s+COMPLETO|NOME)\s*[:\-]\s*(.+)/i);
+          if (sameLine && !bannedNameWords.test(sameLine[1])) {
+            const c = cleanCandidateName(sameLine[1]);
+            if (c.length >= 5 && c.includes(' ')) { nomeFound = c; break; }
+          }
+          // Na CNH, o nome fica na linha logo abaixo do rótulo "2 e 1 NOME E SOBRENOME"
+          for (let j = i + 1; j <= Math.min(i + 2, lines.length - 1); j++) {
+            if (bannedNameWords.test(lines[j])) continue;
+            const c = cleanCandidateName(lines[j]);
+            if (c.length >= 6 && c.includes(' ')) { nomeFound = c; break; }
+          }
+          if (nomeFound) break;
+        }
       }
-      if (nomeFound && nomeFound.length >= 5) {
+
+      // Fallback para WhatsApp sem rótulo "Nome:"
+      if (!nomeFound && sourceLabel === 'WhatsApp') {
+        const cand = lines.find(l => !bannedNameWords.test(l) && /^[A-ZÀ-Úa-zà-ú\s]{6,60}$/.test(l) && l.includes(' '));
+        if (cand) nomeFound = cand.trim();
+      }
+
+      if (nomeFound && nomeFound.length >= 5 && !bannedNameWords.test(nomeFound)) {
         const el = document.getElementById(`${prefix}Nome`);
         el.value = nomeFound;
         flashField(el);
         filled.push('Nome');
       }
 
-      if (filled.length > 0) {
-        showToast(`${sourceLabel}: preenchidos ${filled.join(', ')} (confira antes de enviar).`);
-      } else {
-        showToast(`${sourceLabel}: nenhum campo reconhecido automaticamente. Preencha manualmente ou tente uma foto mais nítida.`, 'info');
+      if (!silent) {
+        if (filled.length > 0) {
+          showToast(`${sourceLabel}: preenchidos ${filled.join(', ')} (confira antes de enviar).`);
+        } else {
+          showToast(`${sourceLabel}: nenhum campo reconhecido automaticamente. Tente girar a foto 90° ou usar o PDF da CNH Digital.`, 'info');
+        }
       }
       return filled;
     }
@@ -2174,12 +2236,12 @@
       return URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
     }
 
-    function preprocessImageForOcr(dataUrl) {
+    function preprocessImageForOcr(dataUrl, rotationDeg = 0, enhanceContrast = true) {
       return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
           try {
-            const maxDim = 1600;
+            const maxDim = 2000;
             let w = img.width;
             let h = img.height;
             if (w > maxDim || h > maxDim) {
@@ -2187,22 +2249,31 @@
               w = Math.round(w * scale);
               h = Math.round(h * scale);
             }
+            const rad = (rotationDeg * Math.PI) / 180;
+            const swap = rotationDeg % 180 !== 0;
             const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
+            canvas.width = swap ? h : w;
+            canvas.height = swap ? w : h;
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            const imgPixels = ctx.getImageData(0, 0, w, h);
-            const d = imgPixels.data;
-            // Grayscale + gentle contrast boost for sharper CNH/RG text
-            const contrast = 1.25;
-            const intercept = 128 * (1 - contrast);
-            for (let i = 0; i < d.length; i += 4) {
-              const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-              const adj = Math.min(255, Math.max(0, gray * contrast + intercept));
-              d[i] = d[i + 1] = d[i + 2] = adj;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(rad);
+            ctx.drawImage(img, -w / 2, -h / 2, w, h);
+
+            if (enhanceContrast) {
+              const imgPixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              const d = imgPixels.data;
+              // Usa o menor canal RGB para transformar textos vermelhos da CNH (Validade, Nº Registro, Categoria) em preto nítido
+              const contrast = 1.35;
+              const intercept = 128 * (1 - contrast);
+              for (let i = 0; i < d.length; i += 4) {
+                const dark = Math.min(d[i], d[i + 1], d[i + 2]);
+                const adj = Math.min(255, Math.max(0, dark * contrast + intercept));
+                d[i] = d[i + 1] = d[i + 2] = adj;
+              }
+              ctx.putImageData(imgPixels, 0, 0);
             }
-            ctx.putImageData(imgPixels, 0, 0);
             resolve(canvas.toDataURL('image/png'));
           } catch (e) {
             resolve(dataUrl);
@@ -2289,11 +2360,39 @@
           }
         });
 
-        const result = await worker.recognize(processedImg);
-        statusEl.textContent = 'Leitura concluída! Confira os campos preenchidos.';
+        const result0 = await worker.recognize(processedImg);
+        let bestText = (result0 && result0.data && result0.data.text) || '';
+        let bestFilled = extractAndFillPartyData(bestText, prefix, 'OCR Foto', true);
+
+        // Se a CNH estiver deitada (ex: print da CNH Digital na vertical), testa 90° e 270° automaticamente!
+        if (bestFilled.length < 2) {
+          for (const deg of [90, 270]) {
+            statusEl.textContent = `Documento parece deitado — testando rotação ${deg}°...`;
+            pctEl.textContent = deg === 90 ? '75%' : '90%';
+            barEl.style.width = deg === 90 ? '75%' : '90%';
+            const rotImg = await preprocessImageForOcr(imgData, deg, true);
+            const rotRes = await worker.recognize(rotImg);
+            const rotText = (rotRes && rotRes.data && rotRes.data.text) || '';
+            const rotFilled = extractAndFillPartyData(rotText, prefix, 'OCR Foto', true);
+            if (rotFilled.length > bestFilled.length) {
+              bestFilled = rotFilled;
+              bestText = rotText;
+              // Atualiza a miniatura já na orientação certa
+              const visualRot = await preprocessImageForOcr(imgData, deg, false);
+              uploadedImageData[prefix] = visualRot;
+              const previewImg = document.getElementById(prefix === 'cli' ? 'clientPhotoPreview' : 'avalPhotoPreview');
+              if (previewImg) previewImg.src = visualRot;
+            }
+            if (bestFilled.length >= 3) break;
+          }
+        }
+
+        statusEl.textContent = bestFilled.length > 0
+          ? `Leitura concluída! Preenchidos: ${bestFilled.join(', ')}.`
+          : 'Pouco texto legível detectado. Dica: use o botão "Girar 90°" ou envie o PDF da CNH Digital.';
         pctEl.textContent = '100%';
         barEl.style.width = '100%';
-        extractAndFillPartyData((result && result.data && result.data.text) || '', prefix, 'OCR Foto');
+        extractAndFillPartyData(bestText, prefix, 'OCR Foto', false);
       } catch (err) {
         const msg = (err && (err.message || String(err))) || 'erro desconhecido';
         statusEl.textContent = `Erro no OCR: ${msg}. Tente novamente ou use PDF da CNH Digital / Colar WhatsApp.`;
@@ -2310,7 +2409,7 @@
       }
     }
 
-    function bindPhotoUpload(prefix, inputId, previewWrapId, previewImgId, pdfBadgeId, nameElId, statusMsgId, ocrBtnId, removeBtnId, stateKey) {
+    function bindPhotoUpload(prefix, inputId, previewWrapId, previewImgId, pdfBadgeId, nameElId, statusMsgId, ocrBtnId, rotateBtnId, removeBtnId, stateKey) {
       const input = document.getElementById(inputId);
       const wrap = document.getElementById(previewWrapId);
       const img = document.getElementById(previewImgId);
@@ -2318,6 +2417,7 @@
       const nameEl = document.getElementById(nameElId);
       const statusMsg = document.getElementById(statusMsgId);
       const ocrBtn = document.getElementById(ocrBtnId);
+      const rotateBtn = document.getElementById(rotateBtnId);
       const removeBtn = document.getElementById(removeBtnId);
 
       input.addEventListener('change', async () => {
@@ -2333,6 +2433,7 @@
           img.classList.add('hidden');
           pdfBadge.classList.remove('hidden');
           ocrBtn.classList.add('hidden');
+          rotateBtn.classList.add('hidden');
           statusMsg.textContent = 'Lendo texto do PDF da CNH Digital...';
           try {
             const pdfText = await extractTextFromPdf(file);
@@ -2352,6 +2453,7 @@
             img.classList.remove('hidden');
             pdfBadge.classList.add('hidden');
             ocrBtn.classList.remove('hidden');
+            rotateBtn.classList.remove('hidden');
             statusMsg.textContent = 'Foto anexada! Clique em "Ler Dados da Foto (OCR)" para tentar extrair os campos.';
             showToast('Foto anexada! Clique em Ler Dados da Foto (OCR) se desejar extrair os campos.');
           };
@@ -2360,6 +2462,13 @@
       });
 
       ocrBtn.addEventListener('click', () => runLocalOcr(prefix));
+      rotateBtn.addEventListener('click', async () => {
+        if (!uploadedImageData[prefix]) return;
+        const rotated = await preprocessImageForOcr(uploadedImageData[prefix], 90, false);
+        uploadedImageData[prefix] = rotated;
+        img.src = rotated;
+        showToast('Imagem girada 90°. Clique em "Ler Dados da Foto (OCR)".', 'info');
+      });
 
       removeBtn.addEventListener('click', () => {
         input.value = '';
@@ -2367,6 +2476,7 @@
         img.classList.remove('hidden');
         pdfBadge.classList.add('hidden');
         ocrBtn.classList.add('hidden');
+        rotateBtn.classList.add('hidden');
         uploadedImageData[prefix] = null;
         nameEl.textContent = '';
         state[stateKey] = '';
@@ -2836,8 +2946,8 @@
       document.getElementById('btnBuscarCepCli').addEventListener('click', () => lookupCEP('cli'));
       document.getElementById('btnBuscarCepAval').addEventListener('click', () => lookupCEP('aval'));
 
-      bindPhotoUpload('cli', 'clientDocPhoto', 'clientPhotoPreviewWrap', 'clientPhotoPreview', 'clientPdfBadge', 'clientPhotoName', 'clientDocStatusMsg', 'btnRunOcrCli', 'btnRemoveClientPhoto', 'clientPhotoName');
-      bindPhotoUpload('aval', 'avalDocPhoto', 'avalPhotoPreviewWrap', 'avalPhotoPreview', 'avalPdfBadge', 'avalPhotoName', 'avalDocStatusMsg', 'btnRunOcrAval', 'btnRemoveAvalPhoto', 'avalPhotoName');
+      bindPhotoUpload('cli', 'clientDocPhoto', 'clientPhotoPreviewWrap', 'clientPhotoPreview', 'clientPdfBadge', 'clientPhotoName', 'clientDocStatusMsg', 'btnRunOcrCli', 'btnRotateCli', 'btnRemoveClientPhoto', 'clientPhotoName');
+      bindPhotoUpload('aval', 'avalDocPhoto', 'avalPhotoPreviewWrap', 'avalPhotoPreview', 'avalPdfBadge', 'avalPhotoName', 'avalDocStatusMsg', 'btnRunOcrAval', 'btnRotateAval', 'btnRemoveAvalPhoto', 'avalPhotoName');
 
       // Smart Paste WhatsApp Modal
       const spModal = document.getElementById('smartPasteModal');
