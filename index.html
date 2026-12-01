@@ -2258,19 +2258,16 @@
       btn.classList.add('opacity-50');
       statusEl.textContent = 'Preparando imagem e motor OCR (compatível com iframe)...';
       pctEl.textContent = '10%';
+      barEl.classList.remove('bg-rose-500');
+      barEl.classList.add('bg-[#bef533]');
       barEl.style.width = '10%';
 
       let worker = null;
       try {
         const processedImg = await preprocessImageForOcr(imgData);
-        // Google Sites / iframe-safe Tesseract.js v5 config:
-        // - cacheMethod: 'none' avoids IndexedDB SecurityError in third-party iframes
-        // - workerBlobURL: true avoids cross-origin Worker SecurityError
-        // - All assets served from cdn.jsdelivr.net with CORS headers
+        // Usa os caminhos oficiais internos do Tesseract.js v5.1.1 (cdn.jsdelivr.net)
+        // com cacheMethod: 'none' (evita erro de IndexedDB) e workerBlobURL: true
         worker = await Tesseract.createWorker('por', 1, {
-          workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
-          corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0',
-          langPath: 'https://cdn.jsdelivr.net/gh/naptha/tessdata@gh-pages/4.0.0',
           workerBlobURL: true,
           cacheMethod: 'none',
           logger: (m) => {
@@ -2298,16 +2295,18 @@
         barEl.style.width = '100%';
         extractAndFillPartyData((result && result.data && result.data.text) || '', prefix, 'OCR Foto');
       } catch (err) {
-        const msg = err && err.message ? err.message : 'bloqueio de segurança do iframe';
-        statusEl.textContent = `OCR bloqueado neste ambiente (${msg}). Use PDF da CNH Digital ou Colar WhatsApp.`;
-        showToast('O ambiente incorporado (ex: Google Sites) bloqueou o OCR. Use PDF da CNH Digital ou hospede o HTML direto.', 'info');
+        const msg = (err && (err.message || String(err))) || 'erro desconhecido';
+        statusEl.textContent = `Erro no OCR: ${msg}. Tente novamente ou use PDF da CNH Digital / Colar WhatsApp.`;
+        barEl.style.width = '100%';
+        barEl.classList.remove('bg-[#bef533]');
+        barEl.classList.add('bg-rose-500');
+        showToast(`Erro no OCR: ${msg}`, 'info');
       } finally {
         if (worker) {
           try { await worker.terminate(); } catch (e) {}
         }
         btn.disabled = false;
         btn.classList.remove('opacity-50');
-        setTimeout(() => progWrap.classList.add('hidden'), 6000);
       }
     }
 
