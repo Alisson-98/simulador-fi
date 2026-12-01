@@ -2284,11 +2284,10 @@
       });
     }
 
-    async function extractTextFromPdf(file) {
+    async function loadPdfDocument(file) {
       if (typeof pdfjsLib === 'undefined') {
         throw new Error('Biblioteca PDF.js indisponível');
       }
-      // Google Sites / iframe-safe: load PDF.js worker as same-origin Blob URL
       if (!cachedPdfWorkerBlobUrl) {
         try {
           cachedPdfWorkerBlobUrl = await getSameOriginBlobUrl('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js');
@@ -2298,7 +2297,10 @@
       }
       pdfjsLib.GlobalWorkerOptions.workerSrc = cachedPdfWorkerBlobUrl;
       const arrayBuf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      return await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+    }
+
+    async function extractTextFromPdf(pdf) {
       let fullText = '';
       for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
         const page = await pdf.getPage(p);
@@ -2306,6 +2308,37 @@
         fullText += content.items.map(it => it.str).join(' ') + '\n';
       }
       return fullText;
+    }
+
+    async function renderPdfPageToImage(pdf, pageNum = 1, scale = 3.0, cropCnhDigitalLeftCard = false) {
+      const page = await pdf.getPage(pageNum);
+      const effectiveScale = cropCnhDigitalLeftCard ? 4.0 : scale;
+      const viewport = page.getViewport({ scale: effectiveScale });
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = Math.round(viewport.width);
+      fullCanvas.height = Math.round(viewport.height);
+      const fctx = fullCanvas.getContext('2d');
+      fctx.fillStyle = '#ffffff';
+      fctx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
+      await page.render({ canvasContext: fctx, viewport }).promise;
+
+      if (!cropCnhDigitalLeftCard) {
+        return fullCanvas.toDataURL('image/png');
+      }
+
+      // No PDF oficial da CNH Digital (SERPRO/DENATRAN/SENATRAN em A4), o cartão da CNH fica no quadrante superior esquerdo (sem o QR-Code gigante à direita)
+      const sx = Math.round(fullCanvas.width * 0.03);
+      const sy = Math.round(fullCanvas.height * 0.06);
+      const sw = Math.round(fullCanvas.width * 0.46);
+      const sh = Math.round(fullCanvas.height * 0.46);
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = sw;
+      cropCanvas.height = sh;
+      const cctx = cropCanvas.getContext('2d');
+      cctx.fillStyle = '#ffffff';
+      cctx.fillRect(0, 0, sw, sh);
+      cctx.drawImage(fullCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+      return cropCanvas.toDataURL('image/png');
     }
 
     async function runLocalOcr(prefix) {
@@ -2428,22 +2461,46 @@
         wrap.classList.remove('hidden');
         removeBtn.classList.remove('hidden');
 
+        const progWrapReset = document.getElementById(`${prefix}OcrProgressWrap`);
+        if (progWrapReset) progWrapReset.classList.add('hidden');
+
         if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
           uploadedImageData[prefix] = null;
           img.classList.add('hidden');
           pdfBadge.classList.remove('hidden');
           ocrBtn.classList.add('hidden');
           rotateBtn.classList.add('hidden');
-          statusMsg.textContent = 'Lendo texto do PDF da CNH Digital...';
+          statusMsg.textContent = 'Analisando PDF da CNH Digital...';
           try {
-            const pdfText = await extractTextFromPdf(file);
-            const filled = extractAndFillPartyData(pdfText, prefix, 'PDF CNH Digital');
-            statusMsg.textContent = filled.length > 0
-              ? `PDF lido! Campos preenchidos: ${filled.join(', ')}.`
-              : 'PDF anexado (sem texto selecionável — se for digitalizado, envie como foto para OCR).';
+            const pdf = await loadPdfDocument(file);
+            const pdfText = await extractTextFromPdf(pdf);
+            const filled = pdfText.trim().length > 20
+              ? extractAndFillPartyData(pdfText, prefix, 'PDF CNH Digital', true)
+              : [];
+
+            if (filled.length >= 2) {
+              statusMsg.textContent = `PDF lido instantaneamente! Preenchidos: ${filled.join(', ')}.`;
+              showToast(`PDF CNH Digital: preenchidos ${filled.join(', ')}.`);
+            } else {
+              // CNH-e oficial do Brasil é PDF com imagem embutida: renderiza em alta definição e roda OCR automático!
+              const isCnhDigitalA4 = /CNH\s*Digital|SERPRO|DENATRAN|SENATRAN|QR-CODE/i.test(pdfText);
+              statusMsg.textContent = isCnhDigitalA4
+                ? 'CNH Digital (PDF oficial) detectada — recortando o cartão em alta definição para OCR...'
+                : 'PDF em imagem detectado — convertendo em alta definição para OCR...';
+              const renderedImg = await renderPdfPageToImage(pdf, 1, 3.0, isCnhDigitalA4);
+              uploadedImageData[prefix] = renderedImg;
+              img.src = renderedImg;
+              img.classList.remove('hidden');
+              pdfBadge.classList.add('hidden');
+              ocrBtn.classList.remove('hidden');
+              rotateBtn.classList.remove('hidden');
+              statusMsg.textContent = 'PDF convertido em imagem nítida! Executando leitura OCR automática...';
+              await runLocalOcr(prefix);
+            }
           } catch (err) {
-            statusMsg.textContent = 'PDF anexado. Não foi possível extrair texto automaticamente.';
-            showToast('PDF anexado, mas a extração automática falhou. Preencha manualmente.', 'info');
+            const msg = err && err.message ? err.message : 'erro ao abrir PDF';
+            statusMsg.textContent = `PDF anexado, mas não foi possível processar (${msg}).`;
+            showToast('Não foi possível processar este PDF automaticamente. Preencha manualmente.', 'info');
           }
         } else {
           const reader = new FileReader();
@@ -2480,6 +2537,8 @@
         uploadedImageData[prefix] = null;
         nameEl.textContent = '';
         state[stateKey] = '';
+        const pw = document.getElementById(`${prefix}OcrProgressWrap`);
+        if (pw) pw.classList.add('hidden');
         wrap.classList.add('hidden');
         removeBtn.classList.add('hidden');
       });
